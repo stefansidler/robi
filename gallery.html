@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Robi toy shelf</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #243c40;
+        background: #e9f4e3;
+        font:
+          16px system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      aside {
+        position: fixed;
+        z-index: 1;
+        left: 1rem;
+        top: 1rem;
+        display: grid;
+        gap: 0.45rem;
+        background: #fff9e9ee;
+        padding: 1rem;
+        border-radius: 1rem;
+        box-shadow: 0 0.25rem 1rem #2343;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      select,
+      input,
+      button {
+        font: inherit;
+      }
+      #sheet {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 0.5rem;
+        padding: 1rem;
+      }
+      figure {
+        margin: 0;
+        background: #fff8;
+        border-radius: 1rem;
+        padding: 0.3rem;
+        font-size: 12px;
+      }
+      img {
+        width: 100%;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="Model preview"></canvas>
+    <aside>
+      <b>Robi toy shelf</b
+      ><label
+        >Model
+        <select aria-label="Model"></select></label
+      ><output></output>
+      <label><input id="wire" type="checkbox" /> Wireframe</label>
+      <label><input id="guides" type="checkbox" /> Footprints and park spot</label>
+      <label>Lids <input id="lids" type="range" min="0" max="1" step=".01" value="0" /></label>
+      <a href="?sheet=1">Contact sheet</a>
+    </aside>
+    <main id="sheet" hidden></main>
+    <script type="module" src="/src/dev/gallery.ts"></script>
+  </body>
+</html>

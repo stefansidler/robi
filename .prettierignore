@@ -1,0 +1,11 @@
+node_modules
+dist
+test-results
+playwright-report
+public/models
+public/thumbs
+public/icons
+package-lock.json
+src/assets/manifest.generated.json
+assets/generated
+*.py

@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Robi",
+  "short_name": "Robi",
+  "description": "Steer two little robots around the house and garden.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#e9f4e3",
+  "theme_color": "#e9f4e3",
+  "icons": [
+    { "src": "icons/robi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/robi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "icons/robi-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+*.log
+*.blend1
+*.tsbuildinfo
+.vite/
+assets/.cache/
+__pycache__/
+*.pyc
+.env
+.env.*

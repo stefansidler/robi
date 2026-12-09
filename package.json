@@ -1,0 +1,35 @@
+{
+  "name": "robi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A gentle 3D game for small kids: steer a robot vacuum or a robot lawnmower.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:lan": "vite --host",
+    "build": "tsc --noEmit && vite build && node scripts/make-offline.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "assets": "node scripts/build-assets.mjs",
+    "assets:preview": "node scripts/build-assets.mjs --preview",
+    "assets:check": "node scripts/check-assets.mjs",
+    "thumbs": "node scripts/make-thumbnails.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.0.0",
+    "@types/three": "0.187.0",
+    "prettier": "^3.10.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

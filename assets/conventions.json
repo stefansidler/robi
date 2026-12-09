@@ -1,0 +1,64 @@
+{
+  "$comment": "Single source of truth for the Blender <-> game asset contract. Read by scripts/check-assets.mjs, assets/blender/*.py and src/assets/names.ts. Conventions: glTF Y-up; model front = +Z (Blender -Y); origin at floor center; 1 unit ~ one robot-vacuum diameter; flat PBR colors, no textures.",
+  "ids": {
+    "robots": ["robot_vacuum", "robot_mower"],
+    "stations": ["station_vacuum", "station_mower"],
+    "collectibles": [
+      "collect_crumb_a",
+      "collect_crumb_b",
+      "collect_crumb_c",
+      "collect_dustbunny",
+      "collect_cereal",
+      "collect_star",
+      "collect_bolt"
+    ]
+  },
+  "requiredNodes": {
+    "robot_vacuum": [
+      "Body",
+      "Eye_L",
+      "Eye_R",
+      "Pupil_L",
+      "Pupil_R",
+      "Lid_L",
+      "Lid_R",
+      "Brush_L",
+      "Brush_R",
+      "Turret",
+      "Led"
+    ],
+    "robot_mower": [
+      "Body",
+      "Eye_L",
+      "Eye_R",
+      "Pupil_L",
+      "Pupil_R",
+      "Lid_L",
+      "Lid_R",
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR",
+      "Led"
+    ],
+    "station_vacuum": ["Beacon", "Contacts", "ParkSpot"],
+    "station_mower": ["Beacon", "Contacts", "ParkSpot"]
+  },
+  "requiredMaterials": {
+    "robot_vacuum": ["BodyPaint", "LedMat"],
+    "robot_mower": ["BodyPaint", "LedMat"],
+    "station_vacuum": ["BeaconMat"],
+    "station_mower": ["BeaconMat"]
+  },
+  "requiredExtras": {
+    "robot_vacuum": { "Lid_L": ["closedRotX"], "Lid_R": ["closedRotX"] },
+    "robot_mower": { "Lid_L": ["closedRotX"], "Lid_R": ["closedRotX"] }
+  },
+  "budgets": {
+    "robotTris": 6000,
+    "stationTris": 4000,
+    "propTris": 2000,
+    "collectibleTris": 400,
+    "totalBytes": 2097152
+  }
+}

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { getAsset } from '../../src/assets/manifest';
 import { LEVELS } from '../../src/levels';
-import { isLooseToy, ToyWorld, type ToyRobot } from '../../src/physics/toys';
+import { isLooseToy, ToyWorld, type ToyBody, type ToyRobot } from '../../src/physics/toys';
+import { createWorld } from '../../src/sim';
 import { circleVsCollider } from '../../src/sim/geometry';
 
 const DT = 1 / 60;
@@ -134,4 +136,72 @@ it('keeps a pushed toy inside the walls instead of tunnelling through them', () 
     }
     expect(world.bodies.length).toBeGreaterThan(0);
   }
+});
+
+/** The ball inside a toy's shape: anything it overlaps, the toy overlaps at least as deeply. */
+function core({ body, inner, halfHeight }: ToyBody) {
+  const o = body.quaternion.vmult(body.shapeOffsets[0]);
+  const p = body.position;
+  return { x: p.x + o.x, y: p.y + o.y, z: p.z + o.z, r: Math.min(inner, halfHeight) };
+}
+
+it('never lets the robot drive through a toy or squash toys into each other', () => {
+  let robotDepth = 0;
+  let pairDepth = 0;
+  let runs = 0;
+  for (const id of ['family-home', 'mansion', 'playground-park']) {
+    const lvl = level(id);
+    const toys = lvl.scene.props.filter(isLooseToy);
+    const height = getAsset(lvl.robot === 'mower' ? 'robot_mower' : 'robot_vacuum').bbox.max[1];
+    for (const target of toys)
+      for (let a = 0; a < 8; a++) {
+        const sim = createWorld(lvl.sim, { batteryMode: 'off' });
+        const world = new ToyWorld({
+          bounds: lvl.sim.bounds,
+          colliders: lvl.sim.colliders,
+          placements: toys,
+        });
+        const ang = (a * Math.PI) / 4;
+        const dx = Math.cos(ang);
+        const dz = Math.sin(ang);
+        // Start on the far side of the target, clear of every toy (or skip a blocked approach).
+        const clear = [2.4, 3, 3.6, 4.2, 5].some((back) => {
+          sim.debug.teleport(target.x - dx * back, target.z - dz * back, ang);
+          const r = sim.snapshot.robot;
+          return world.bodies.every(
+            ({ body, reach, halfHeight }) =>
+              Math.hypot(body.position.x - r.x, body.position.z - r.z) >
+              r.radius + Math.hypot(reach, halfHeight) + 0.05,
+          );
+        });
+        if (!clear) continue;
+        runs++;
+        for (let f = 0; f < 6 * 60; f++) {
+          sim.setIntent({ dirX: dx, dirZ: dz, magnitude: 1 });
+          sim.step();
+          const r = sim.snapshot.robot;
+          world.update(DT, { x: r.x, z: r.z, radius: r.radius, height });
+          const cores = world.bodies.map(core);
+          for (const c of cores) {
+            // Either way out: sideways off the robot, or up onto its top.
+            const sideways = r.radius + c.r - Math.hypot(c.x - r.x, c.z - r.z);
+            const up = height - (c.y - c.r);
+            robotDepth = Math.max(robotDepth, Math.min(sideways, up));
+          }
+          for (let i = 0; i < cores.length; i++)
+            for (let j = i + 1; j < cores.length; j++) {
+              const p = cores[i];
+              const q = cores[j];
+              pairDepth = Math.max(
+                pairDepth,
+                p.r + q.r - Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z),
+              );
+            }
+        }
+        expect(world.resets).toBe(0);
+      }
+  }
+  expect(runs).toBeGreaterThan(70);
+  expect(robotDepth).toBeLessThan(0.02);
+  expect(pairDepth).toBeLessThan(0.06);
 });

@@ -52,8 +52,8 @@ const cube = (asset: string, x: number, level: number, z: number, yaw: number): 
 /** Placement asset id -> bodies that replace it. A tower is four loose cubes; everything else is one body. */
 export const TOYS: Readonly<Record<string, readonly ToyPart[]>> = {
   blocks: [
-    cube('block_red', -0.205, 0, -0.02, -0.06),
-    cube('block_blue', 0.207, 0, 0.025, 0.09),
+    cube('block_red', -0.22, 0, -0.02, -0.06),
+    cube('block_blue', 0.222, 0, 0.025, 0.09),
     cube('block_yellow', -0.075, 1, 0, 0.19),
     cube('block_green', -0.06, 2, 0.01, -0.12),
   ],
@@ -144,10 +144,19 @@ const TOY_GROUP = 1;
 const ROBOT_GROUP = 2;
 const STATIC_GROUP = 4;
 const FLOOR_GROUP = 8;
-/** How deep (u) a toy may sink into the robot, for how long (s), before it is squirted out sideways. */
-const SQUEEZE_DEPTH = 0.06;
-const SQUEEZE_TIME = 0.06;
-const GHOST_TIME = 0.45;
+/** Overlap (u) the contact solver may leave before a toy is moved out by hand. */
+const SLOP = 0.004;
+/** Top sideways speed (u/s) of a toy squeezed out between the robot and a wall. */
+const SQUIRT = 2.5;
+/** Step (rad) and range of the search for a free spot around the robot for a squeezed toy. */
+const RIM_STEP = Math.PI / 90;
+const RIM_STEPS = 90;
+/** Toys sunk into each other deeper than this are pulled apart by hand; shallower is left to contacts. */
+const PAIR_SLOP = 0.02;
+/** Overlap the hand-made separation leaves, so the contact solver still sees the toys touching. */
+const PAIR_REST = 0.004;
+/** Rounds of robot, toy and wall corrections per physics step. */
+const PASSES = 8;
 
 export interface ToyRobot {
   x: number;
@@ -169,13 +178,38 @@ export interface ToyBody {
   readonly inner: number;
   /** Half the body's height: the lowest point of the body is its center minus this. */
   readonly halfHeight: number;
-  readonly home: { x: number; y: number; z: number; yaw: number };
-  /** Seconds spent sunk into the robot (pinned against something). */
-  squeezed: number;
-  /** Seconds left in which this toy slips through the robot after being squirted out. */
-  ghost: number;
-  /** Colliders within a frame's travel of the toy (refreshed every update). */
+  home: { x: number; y: number; z: number; yaw: number };
+}
+
+/** A toy as the overlap solver sees it: exact shape plus its pose while being constrained. */
+interface Solid {
+  readonly toy: ToyBody;
+  /** Ball radius (0 for a box) or the scaled box half extents. */
+  readonly radius: number;
+  readonly half: Vec3 | null;
+  /** Shape center relative to the body (center of mass), in body space. */
+  readonly offset: Vec3;
+  /** Farthest any point of the shape gets from its center. */
+  readonly span: number;
+  /** World shape center and box half axes (unit axis times half extent), set by `measure`. */
+  readonly c: Vec3;
+  readonly ax: readonly [Vec3, Vec3, Vec3];
+  /** Position at the start of the current correction. */
+  readonly from: Vec3;
+  /** Colliders around the toy, gathered when it was at `nearAt`. */
   nearby: Collider[];
+  nearAt: { x: number; z: number } | null;
+  /** Taking part in this substep's constraints, and whether the robot touched it. */
+  active: boolean;
+  pushed: boolean;
+}
+
+interface Contact {
+  depth: number;
+  /** Unit direction from the first solid to the second. */
+  nx: number;
+  ny: number;
+  nz: number;
 }
 
 export interface ToyWorldInput {
@@ -188,6 +222,7 @@ export class ToyWorld {
   readonly bodies: ToyBody[] = [];
   /** How many times a runaway toy had to be put back where it started. */
   resets = 0;
+  private readonly solids: Solid[] = [];
   private readonly world = new World({ gravity: new Vec3(0, -GRAVITY, 0) });
   private readonly robot = new Body({ mass: 0, type: Body.KINEMATIC });
   private robotShape: { radius: number; height: number } | null = null;
@@ -302,15 +337,21 @@ export class ToyWorld {
         let reach: number;
         let inner: number;
         let halfHeight: number;
+        let radius = 0;
+        let half: Vec3 | null = null;
+        let span: number;
         if (part.shape.kind === 'sphere') {
-          body.addShape(new Sphere(part.shape.radius * k), offset);
-          reach = inner = halfHeight = part.shape.radius * k;
+          radius = part.shape.radius * k;
+          body.addShape(new Sphere(radius), offset);
+          reach = inner = halfHeight = span = radius;
         } else {
           const [bx, by, bz] = part.shape.half;
-          body.addShape(new Box(new Vec3(bx * k, by * k, bz * k)), offset);
+          half = new Vec3(bx * k, by * k, bz * k);
+          body.addShape(new Box(half), offset);
           reach = Math.hypot(bx, bz) * k;
           inner = Math.min(bx, bz) * k;
           halfHeight = by * k;
+          span = Math.hypot(bx, by, bz) * k;
         }
         body.position.set(
           ox + k * (com[0] * mc + com[2] * ms),
@@ -321,7 +362,7 @@ export class ToyWorld {
         world.addBody(body);
         // Everything starts at rest, even a tower of loose cubes.
         body.sleep();
-        this.bodies.push({
+        const toy: ToyBody = {
           part,
           scale: k,
           body,
@@ -329,12 +370,32 @@ export class ToyWorld {
           reach,
           inner,
           halfHeight,
-          squeezed: 0,
-          ghost: 0,
-          nearby: [],
           home: { x: body.position.x, y: body.position.y, z: body.position.z, yaw: modelYaw },
+        };
+        this.bodies.push(toy);
+        this.solids.push({
+          toy,
+          radius,
+          half,
+          offset,
+          span,
+          c: new Vec3(),
+          ax: [new Vec3(), new Vec3(), new Vec3()],
+          from: new Vec3(),
+          nearby: [],
+          nearAt: null,
+          active: false,
+          pushed: false,
         });
       }
+    }
+    // A toy placed touching a bush or a wall starts just clear of it, instead of hopping on first touch.
+    for (const s of this.solids) {
+      this.gather(s);
+      this.measure(s);
+      this.clearWalls(s);
+      const p = s.toy.body.position;
+      s.toy.home = { ...s.toy.home, x: p.x, z: p.z };
     }
     world.addEventListener('preStep', () => this.steerCars());
   }
@@ -375,18 +436,16 @@ export class ToyWorld {
     const vx = teleported ? 0 : (robot.x - previous.x) / frame;
     const vz = teleported ? 0 : (robot.z - previous.z) / frame;
     const speed = Math.hypot(vx, vz);
-    this.gatherNearby();
+    this.gatherNearby(robot);
+    const at: ToyRobot = { ...robot };
     for (let i = 1; i <= steps; i++) {
       const f = teleported ? 1 : i / steps;
-      this.placeRobot(
-        previous.x + (robot.x - previous.x) * f,
-        previous.z + (robot.z - previous.z) * f,
-        vx,
-        vz,
-      );
+      at.x = previous.x + (robot.x - previous.x) * f;
+      at.z = previous.z + (robot.z - previous.z) * f;
+      this.placeRobot(at.x, at.z, vx, vz);
       if (speed > 0.02 || teleported) this.wakeNear(robot);
       this.world.step(h);
-      this.keepInside(robot, h, vx, vz);
+      this.keepInside(at, vx, vz, h);
     }
   }
 
@@ -432,69 +491,340 @@ export class ToyWorld {
     }
   }
 
-  private gatherNearby(): void {
-    for (const toy of this.bodies) {
-      if (toy.body.sleepState === Body.SLEEPING) continue;
-      const { x, z } = toy.body.position;
-      const range = toy.reach + 1.2;
-      toy.nearby.length = 0;
-      for (const c of this.colliders) {
-        const size = c.kind === 'circle' ? c.r : Math.hypot(c.hw, c.hd);
-        if (Math.hypot(c.x - x, c.z - z) - size < range) toy.nearby.push(c);
-      }
+  /** Refreshes the walls and furniture around every toy that may move this frame. */
+  private gatherNearby(robot: ToyRobot): void {
+    for (const s of this.solids) {
+      const { x, z } = s.toy.body.position;
+      const close = Math.hypot(x - robot.x, z - robot.z) < robot.radius + s.span + 1;
+      if (s.toy.body.sleepState === Body.SLEEPING && !close) continue;
+      if (s.nearAt && Math.hypot(x - s.nearAt.x, z - s.nearAt.z) < 0.5) continue;
+      this.gather(s);
     }
   }
 
-  /** True when a toy centered at (x, z) would stand clear of the level edge and the furniture around it. */
-  private open(toy: ToyBody, x: number, z: number): boolean {
-    const { x0, x1, z0, z1 } = this.bounds;
-    if (x < x0 + toy.inner || x > x1 - toy.inner || z < z0 + toy.inner || z > z1 - toy.inner)
-      return false;
-    return !toy.nearby.some((c) => circleVsCollider(x, z, toy.inner, c, this.penetration));
+  private gather(s: Solid): void {
+    const { x, z } = s.toy.body.position;
+    // Wide enough for a frame of travel plus a slide halfway around the robot.
+    const range = s.span + 3;
+    s.nearAt = { x, z };
+    s.nearby = this.colliders.filter((c) => {
+      const size = c.kind === 'circle' ? c.r : Math.hypot(c.hw, c.hd);
+      return Math.hypot(c.x - x, c.z - z) - size < range;
+    });
   }
 
-  /** Limits speeds, rescues runaway toys and squirts out any toy the robot is squashing into a wall. */
-  private keepInside(robot: ToyRobot, h: number, vx: number, vz: number): void {
+  private readonly unit = new Vec3();
+
+  private measure(s: Solid): void {
+    const { body } = s.toy;
+    const q = body.quaternion;
+    q.vmult(s.offset, s.c);
+    s.c.vadd(body.position, s.c);
+    if (!s.half) return;
+    q.vmult(this.unit.set(s.half.x, 0, 0), s.ax[0]);
+    q.vmult(this.unit.set(0, s.half.y, 0), s.ax[1]);
+    q.vmult(this.unit.set(0, 0, s.half.z), s.ax[2]);
+  }
+
+  /** How far a measured toy reaches from its center along the direction (nx, ny, nz). */
+  private extent(s: Solid, nx: number, nz: number, ny = 0): number {
+    if (!s.half) return s.radius;
+    let sum = 0;
+    for (const a of s.ax) sum += Math.abs(a.x * nx + a.y * ny + a.z * nz);
+    return sum;
+  }
+
+  /** Height of the lowest point of a measured toy. */
+  private bottom(s: Solid): number {
+    return s.c.y - this.extent(s, 0, 0, 1);
+  }
+
+  private shift(s: Solid, dx: number, dy: number, dz: number): void {
+    const p = s.toy.body.position;
+    p.set(p.x + dx, p.y + dy, p.z + dz);
+    s.c.set(s.c.x + dx, s.c.y + dy, s.c.z + dz);
+  }
+
+  /** Deepest overlap with walls, furniture or the level edge if a measured toy were centered at (x, z). */
+  private wallDepth(s: Solid, x: number, z: number): number {
     const { x0, x1, z0, z1 } = this.bounds;
-    for (const [index, toy] of this.bodies.entries()) {
-      const { body, home } = toy;
-      if (body.sleepState === Body.SLEEPING) continue;
-      const v = body.velocity;
-      const speed = Math.hypot(v.x, v.y, v.z);
-      if (speed > TOP_SPEED) v.scale(TOP_SPEED / speed, v);
-      const w = body.angularVelocity;
-      const spin = Math.hypot(w.x, w.y, w.z);
-      if (spin > TOP_SPIN) w.scale(TOP_SPIN / spin, w);
-      const p = body.position;
-      // Walls and furniture always win: a toy shoved into one by the robot is pushed back out.
-      for (const c of toy.nearby) {
-        const pen = circleVsCollider(p.x, p.z, toy.inner, c, this.penetration);
-        if (!pen || pen.depth < 0.01) continue;
-        p.x += pen.nx * pen.depth;
-        p.z += pen.nz * pen.depth;
-        const into = v.x * pen.nx + v.z * pen.nz;
-        if (into < 0) {
-          v.x -= into * pen.nx;
-          v.z -= into * pen.nz;
+    const ex = this.extent(s, 1, 0);
+    const ez = this.extent(s, 0, 1);
+    let worst = Math.max(x0 + ex - x, x - (x1 - ex), z0 + ez - z, z - (z1 - ez));
+    for (const c of s.nearby) {
+      const pen = circleVsCollider(x, z, s.span, c, this.penetration);
+      if (pen) worst = Math.max(worst, this.extent(s, pen.nx, pen.nz) - s.span + pen.depth);
+    }
+    return worst;
+  }
+
+  /** Walls always win: moves a measured toy out of walls, furniture and the level edge. */
+  private clearWalls(s: Solid): boolean {
+    const c = s.c;
+    const v = s.toy.body.velocity;
+    let moved = false;
+    for (const col of s.nearby) {
+      const pen = circleVsCollider(c.x, c.z, s.span, col, this.penetration);
+      if (!pen) continue;
+      const { nx, nz } = pen;
+      const depth = this.extent(s, nx, nz) - s.span + pen.depth;
+      if (depth <= SLOP) continue;
+      this.shift(s, nx * depth, 0, nz * depth);
+      const into = v.x * nx + v.z * nz;
+      if (into < 0) v.set(v.x - into * nx, v.y, v.z - into * nz);
+      moved = true;
+    }
+    const { x0, x1, z0, z1 } = this.bounds;
+    const ex = this.extent(s, 1, 0);
+    const ez = this.extent(s, 0, 1);
+    const x = Math.min(Math.max(c.x, x0 + ex), x1 - ex);
+    const z = Math.min(Math.max(c.z, z0 + ez), z1 - ez);
+    if (Math.abs(x - c.x) > SLOP || Math.abs(z - c.z) > SLOP) {
+      if (x !== c.x && Math.sign(v.x) === Math.sign(c.x - x)) v.x = 0;
+      if (z !== c.z && Math.sign(v.z) === Math.sign(c.z - z)) v.z = 0;
+      this.shift(s, x - c.x, 0, z - c.z);
+      moved = true;
+    }
+    return moved;
+  }
+
+  /** Lifts a measured toy that sank into the floor. */
+  private clearFloor(s: Solid): void {
+    const sink = -this.bottom(s);
+    if (sink <= SLOP) return;
+    this.shift(s, 0, sink, 0);
+    const v = s.toy.body.velocity;
+    if (v.y < 0) v.y = 0;
+  }
+
+  private readonly reachIn = { nx: 0, nz: 0, side: 0, up: 0 };
+
+  /**
+   * How far a measured toy reaches into the robot: sideways along `reachIn` (unit, robot -> toy) and from
+   * above. False when apart, or when the toy rests on top of the robot.
+   */
+  private inRobot(s: Solid, robot: ToyRobot, vx: number, vz: number): boolean {
+    const out = this.reachIn;
+    const c = s.c;
+    let dx = c.x - robot.x;
+    let dz = c.z - robot.z;
+    let d = Math.hypot(dx, dz);
+    if (d < 1e-6) {
+      // Dead center: leave the way the robot is going.
+      dx = vx;
+      dz = vz;
+      const l = Math.hypot(dx, dz);
+      if (l < 1e-6) [dx, dz] = [1, 0];
+      else [dx, dz] = [dx / l, dz / l];
+      d = 0;
+    } else {
+      dx /= d;
+      dz /= d;
+    }
+    out.nx = dx;
+    out.nz = dz;
+    out.side = robot.radius + this.extent(s, dx, dz) - d;
+    out.up = robot.height - this.bottom(s);
+    return out.side > SLOP && out.up > SLOP;
+  }
+
+  /** Moves a measured toy out of the robot, the shorter way: sideways, or up onto its lid. */
+  private pushFromRobot(s: Solid, vx: number, vz: number): void {
+    const { nx, nz, side, up } = this.reachIn;
+    const v = s.toy.body.velocity;
+    s.pushed = true;
+    if (up < side) {
+      this.lift(s, up);
+      if (v.y < 0) v.y = 0;
+      return;
+    }
+    this.shift(s, nx * side, 0, nz * side);
+    // The robot carries it along at least as fast as it is pushing.
+    const push = vx * nx + vz * nz;
+    const along = v.x * nx + v.z * nz;
+    if (along < push) v.set(v.x + (push - along) * nx, v.y, v.z + (push - along) * nz);
+  }
+
+  private readonly contact: Contact = { depth: 0, nx: 0, ny: 0, nz: 0 };
+  private readonly axis = new Vec3();
+
+  /**
+   * Exact overlap of two measured toys, with `a` moved by (dx, dz): the shortest way to pull them apart
+   * (separating axes for two boxes). Depth is zero or less when they are apart.
+   */
+  private overlap(a: Solid, b: Solid, dx = 0, dz = 0): Contact {
+    const out = this.contact;
+    const tx = b.c.x - a.c.x - dx;
+    const ty = b.c.y - a.c.y;
+    const tz = b.c.z - a.c.z - dz;
+    const dist = Math.hypot(tx, ty, tz);
+    out.depth = a.span + b.span - dist;
+    if (out.depth <= 0) return out;
+    if (!a.half && !b.half) {
+      const l = dist || 1;
+      [out.nx, out.ny, out.nz] = dist ? [tx / l, ty / l, tz / l] : [0, 1, 0];
+      return out;
+    }
+    if (!a.half || !b.half) {
+      // Ball against box: from the closest point of the box to the ball center.
+      const [ball, box, sign] = a.half ? [b, a, 1] : [a, b, -1];
+      // Ball center relative to the box center.
+      const rx = sign * tx;
+      const ry = sign * ty;
+      const rz = sign * tz;
+      let ox = 0;
+      let oy = 0;
+      let oz = 0;
+      let inside = Infinity;
+      let face: Vec3 | null = null;
+      let faceSign = 1;
+      for (const axis of box.ax) {
+        const h = axis.length();
+        const u = (rx * axis.x + ry * axis.y + rz * axis.z) / h;
+        const clamped = Math.max(-h, Math.min(h, u));
+        const k = (u - clamped) / h;
+        ox += axis.x * k;
+        oy += axis.y * k;
+        oz += axis.z * k;
+        if (h - Math.abs(u) < inside) {
+          inside = h - Math.abs(u);
+          face = axis;
+          faceSign = u < 0 ? -1 : 1;
         }
       }
-      if (p.x < x0 + toy.inner) {
-        p.x = x0 + toy.inner;
-        if (v.x < 0) v.x = 0;
-      } else if (p.x > x1 - toy.inner) {
-        p.x = x1 - toy.inner;
-        if (v.x > 0) v.x = 0;
+      const outside = Math.hypot(ox, oy, oz);
+      if (outside > 1e-9) {
+        out.depth = ball.radius - outside;
+        [out.nx, out.ny, out.nz] = [ox / outside, oy / outside, oz / outside];
+      } else {
+        out.depth = ball.radius + inside;
+        const h = face!.length();
+        [out.nx, out.ny, out.nz] = [
+          (face!.x / h) * faceSign,
+          (face!.y / h) * faceSign,
+          (face!.z / h) * faceSign,
+        ];
       }
-      if (p.z < z0 + toy.inner) {
-        p.z = z0 + toy.inner;
-        if (v.z < 0) v.z = 0;
-      } else if (p.z > z1 - toy.inner) {
-        p.z = z1 - toy.inner;
-        if (v.z > 0) v.z = 0;
+      // That points box -> ball; flip it when the ball is `a`.
+      if (sign === -1) [out.nx, out.ny, out.nz] = [-out.nx, -out.ny, -out.nz];
+      return out;
+    }
+    let best = Infinity;
+    const L = this.axis;
+    const test = (x: number, y: number, z: number): boolean => {
+      const len = Math.hypot(x, y, z);
+      if (len < 1e-6) return true;
+      x /= len;
+      y /= len;
+      z /= len;
+      const t = tx * x + ty * y + tz * z;
+      const depth = this.extent(a, x, z, y) + this.extent(b, x, z, y) - Math.abs(t);
+      if (depth < best) {
+        best = depth;
+        const sign = t < 0 ? -1 : 1;
+        L.set(x * sign, y * sign, z * sign);
       }
+      return depth > 0;
+    };
+    for (const s of [a, b]) for (const u of s.ax) if (!test(u.x, u.y, u.z)) return this.apart(out);
+    for (const u of a.ax)
+      for (const w of b.ax)
+        if (!test(u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x))
+          return this.apart(out);
+    out.depth = best;
+    [out.nx, out.ny, out.nz] = [L.x, L.y, L.z];
+    return out;
+  }
+
+  private apart(out: Contact): Contact {
+    out.depth = 0;
+    return out;
+  }
+
+  /** Pulls apart two toys sunk deep into each other, sharing the move by weight. */
+  private separate(a: Solid, b: Solid): boolean {
+    const { depth, nx, ny, nz } = this.overlap(a, b);
+    if (depth <= PAIR_SLOP) return false;
+    const wa = a.toy.body.invMass;
+    const wb = b.toy.body.invMass;
+    const fix = (depth - PAIR_REST) / (wa + wb);
+    this.shift(a, -nx * fix * wa, -ny * fix * wa, -nz * fix * wa);
+    this.shift(b, nx * fix * wb, ny * fix * wb, nz * fix * wb);
+    // Stop them closing in again, like a dead-soft knock.
+    const va = a.toy.body.velocity;
+    const vb = b.toy.body.velocity;
+    const closing = (va.x - vb.x) * nx + (va.y - vb.y) * ny + (va.z - vb.z) * nz;
+    if (closing > 0) {
+      const j = closing / (wa + wb);
+      va.set(va.x - nx * j * wa, va.y - ny * j * wa, va.z - nz * j * wa);
+      vb.set(vb.x + nx * j * wb, vb.y + ny * j * wb, vb.z + nz * j * wb);
+    }
+    for (const s of [a, b])
+      if (!s.active) {
+        s.active = true;
+        s.toy.body.wakeUp();
+      }
+    return true;
+  }
+
+  /** Deepest overlap with any other toy if a measured toy were moved by (dx, dz). */
+  private crowdDepth(s: Solid, dx: number, dz: number): number {
+    let worst = 0;
+    for (const other of this.solids)
+      if (other !== s) worst = Math.max(worst, this.overlap(s, other, dx, dz).depth);
+    return worst;
+  }
+
+  /**
+   * Limits speeds, keeps toys out of the robot, out of walls and out of each other, and rescues
+   * runaway toys.
+   *
+   * The robot never yields to a toy, and neither do walls: a toy caught between them, or between the
+   * robot and a toy that cannot move, is squeezed out sideways around the robot, or, when it is boxed
+   * in, rides up onto the robot instead.
+   */
+  private keepInside(robot: ToyRobot, vx: number, vz: number, h: number): void {
+    const solids = this.solids;
+    for (const s of solids) {
+      const { body } = s.toy;
+      const p = body.position;
+      s.pushed = false;
+      s.active =
+        body.sleepState !== Body.SLEEPING ||
+        Math.hypot(p.x - robot.x, p.z - robot.z) < robot.radius + s.span + SLOP;
+      this.measure(s);
+      if (!s.active) continue;
+      const v = body.velocity;
+      const w = body.angularVelocity;
+      const speed = Math.hypot(v.x, v.y, v.z);
+      if (speed > TOP_SPEED) v.scale(TOP_SPEED / speed, v);
+      const spin = Math.hypot(w.x, w.y, w.z);
+      if (spin > TOP_SPIN) w.scale(TOP_SPIN / spin, w);
+      s.from.copy(p);
+      this.clearFloor(s);
+    }
+
+    if (!this.solve(robot, vx, vz)) {
+      // A toy the robot shoves into a row that cannot give slips out of the row, and then the row relaxes.
+      let freed = false;
+      for (const s of solids)
+        if (s.active && s.pushed) {
+          this.squeezeOut(s, robot, vx, vz, h);
+          freed = true;
+        }
+      if (freed) this.solve(robot, vx, vz);
+    }
+
+    for (const s of solids) {
+      if (!s.active) continue;
+      if (this.inRobot(s, robot, vx, vz) || (s.pushed && this.crowdDepth(s, 0, 0) > PAIR_SLOP))
+        this.squeezeOut(s, robot, vx, vz, h);
+      const { body, home } = s.toy;
+      const p = body.position;
+      if (body.sleepState === Body.SLEEPING && !p.almostEquals(s.from, 1e-6)) body.wakeUp();
       let outside = p.y < -0.5 || p.y > 6;
       if (!outside)
-        for (const c of toy.nearby) {
+        for (const c of s.nearby) {
           const pen = circleVsCollider(p.x, p.z, 0.05, c, this.penetration);
           if (pen && pen.depth > 0.05) {
             outside = true;
@@ -504,51 +834,98 @@ export class ToyWorld {
       if (outside) {
         body.position.set(home.x, home.y, home.z);
         body.quaternion.setFromAxisAngle(new Vec3(0, 1, 0), home.yaw);
-        v.setZero();
-        w.setZero();
+        body.velocity.setZero();
+        body.angularVelocity.setZero();
         body.sleep();
-        toy.squeezed = toy.ghost = 0;
-        body.collisionFilterMask = -1;
         this.resets++;
-        continue;
       }
-
-      const dx = p.x - robot.x;
-      const dz = p.z - robot.z;
-      const d = Math.hypot(dx, dz);
-      const sunk = robot.radius + toy.inner - d;
-      if (toy.ghost > 0) {
-        toy.ghost -= h;
-        const over = d < robot.radius && p.y - toy.halfHeight > robot.height + 0.02 && v.y < 0;
-        // Land on the robot when hopping over it; otherwise stay a ghost while it still overlaps the toy.
-        if (over) toy.ghost = 0;
-        else if (toy.ghost <= 0 && sunk > -0.02) toy.ghost = 0.1;
-        if (toy.ghost <= 0) body.collisionFilterMask = -1;
-        continue;
-      }
-      toy.squeezed =
-        sunk > SQUEEZE_DEPTH && p.y - toy.halfHeight < robot.height - 0.05 ? toy.squeezed + h : 0;
-      if (toy.squeezed < SQUEEZE_TIME) continue;
-
-      // Pinned between the robot and a wall: pop out sideways (and up) instead of being ground into it.
-      toy.squeezed = 0;
-      toy.ghost = GHOST_TIME;
-      body.collisionFilterMask = TOY_GROUP | FLOOR_GROUP;
-      const moving = Math.hypot(vx, vz) > 0.1;
-      let sx = moving ? -vz : -dz;
-      let sz = moving ? vx : dx;
-      const sl = Math.hypot(sx, sz) || 1;
-      sx /= sl;
-      sz /= sl;
-      const side = sx * dx + sz * dz;
-      let sign = Math.abs(side) > 0.03 ? Math.sign(side) : index % 2 ? 1 : -1;
-      if (!this.open(toy, p.x + sx * sign * 0.4, p.z + sz * sign * 0.4)) {
-        sign = this.open(toy, p.x - sx * sign * 0.4, p.z - sz * sign * 0.4) ? -sign : 0;
-      }
-      // Wedged into a corner: hop right over the robot instead.
-      if (sign === 0) v.set(0, 5.5, 0);
-      else v.set(sx * sign * 3, 3.6, sz * sign * 3);
-      w.set(sz * (sign || 1) * 4, 0, -sx * (sign || 1) * 4);
     }
+  }
+
+  /** Rounds of pushing toys out of the robot, out of each other, and out of walls and the floor; false if they never settle. */
+  private solve(robot: ToyRobot, vx: number, vz: number): boolean {
+    const solids = this.solids;
+    for (let pass = 0; pass < PASSES; pass++) {
+      let moved = false;
+      for (const s of solids)
+        if (s.active && this.inRobot(s, robot, vx, vz)) {
+          this.pushFromRobot(s, vx, vz);
+          moved = true;
+        }
+      for (let i = 0; i < solids.length; i++)
+        for (let j = i + 1; j < solids.length; j++)
+          if ((solids[i].active || solids[j].active) && this.separate(solids[i], solids[j]))
+            moved = true;
+      for (const s of solids)
+        if (s.active) {
+          if (this.clearWalls(s)) moved = true;
+          this.clearFloor(s);
+        }
+      if (!moved) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A measured toy is pinned between the robot and a wall or another toy. Slide it around the robot to
+   * the nearest free spot, or lift it onto the robot if that is the shorter move (a corner).
+   */
+  private squeezeOut(s: Solid, robot: ToyRobot, vx: number, vz: number, h: number): void {
+    const v = s.toy.body.velocity;
+    const c = s.c;
+    this.inRobot(s, robot, vx, vz);
+    const { nx, nz } = this.reachIn;
+    const up = robot.height - this.bottom(s);
+    const angle = Math.atan2(nz, nx);
+    // Keep going the way it is already off the robot's path; a dead-center toy picks a side by its place.
+    const cross = vx * nz - vz * nx;
+    const prefer =
+      Math.abs(cross) > 0.05 * Math.hypot(vx, vz)
+        ? Math.sign(cross)
+        : s.toy.home.x + s.toy.home.z > 0
+          ? 1
+          : -1;
+    let best: { x: number; z: number; move: number } | null = null;
+    for (let k = 0; k <= RIM_STEPS && !best; k++)
+      for (const sign of k ? [prefer, -prefer] : [1]) {
+        const a = angle + sign * k * RIM_STEP;
+        const ux = Math.cos(a);
+        const uz = Math.sin(a);
+        const r = robot.radius + this.extent(s, ux, uz) + SLOP;
+        const x = robot.x + ux * r;
+        const z = robot.z + uz * r;
+        if (this.wallDepth(s, x, z) > SLOP) continue;
+        if (this.crowdDepth(s, x - c.x, z - c.z) > PAIR_SLOP) continue;
+        best = { x, z, move: Math.hypot(x - c.x, z - c.z) };
+        break;
+      }
+    if (best && best.move < Math.max(up, 0) + 0.05) {
+      const dx = best.x - c.x;
+      const dz = best.z - c.z;
+      this.shift(s, dx, 0, dz);
+      // Squeezed out like a pip: it shoots off sideways.
+      const speed = Math.min(best.move / h, SQUIRT) / (best.move || 1);
+      v.set(dx * speed, Math.max(v.y, 0), dz * speed);
+      return;
+    }
+    if (up > 0) this.lift(s, up + SLOP);
+    v.set(vx, Math.max(v.y, 0), vz);
+  }
+
+  /** Raises a measured toy together with everything stacked on it, so a tower rides up whole. */
+  private lift(s: Solid, dy: number): void {
+    const stack = [s];
+    this.shift(s, 0, dy, 0);
+    for (let i = 0; i < stack.length; i++)
+      for (const other of this.solids) {
+        if (stack.includes(other)) continue;
+        if (this.overlap(stack[i], other).depth <= PAIR_SLOP) continue;
+        this.shift(other, 0, dy, 0);
+        if (!other.active) {
+          other.active = true;
+          other.toy.body.wakeUp();
+        }
+        stack.push(other);
+      }
   }
 }

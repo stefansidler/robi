@@ -602,8 +602,8 @@ canvas {
 }
 .r-postcards {
   display: grid;
-  width: min(100%, 1190px);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 980px, calc(150dvh - 330px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(11px, 1.7vw, 26px);
 }
 .r-level-shot {
@@ -1352,9 +1352,9 @@ canvas {
     justify-content: center;
   }
 }
-@media (max-aspect-ratio: 3/2) and (min-height: 560px), (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1/1) {
   .r-postcards {
-    width: min(100%, 680px, calc(160dvh - 456px));
+    width: min(100%, 680px, calc(80dvh - 192px));
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: clamp(12px, 2vw, 22px);
   }
@@ -1595,8 +1595,25 @@ canvas {
     padding-block: 0;
   }
   .r-postcards {
-    width: min(100%, 220vh);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .r-postcards .r-level-caption {
+    padding: 5px 2px 1px;
+  }
+  .r-postcards .r-level-caption strong {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    font-size: 18px;
+  }
+  .r-postcards .r-level-caption .r-star {
+    width: 16px;
+    height: 16px;
+  }
+  .r-postcards .r-stars {
+    gap: 1px;
   }
   .r-finish {
     gap: 2px;

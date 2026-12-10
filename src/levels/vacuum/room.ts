@@ -1,4 +1,5 @@
 import type { CollectibleDef, CollectibleKind, Rect, StarDef } from '../../sim/types';
+import { spans } from '../spans';
 import type { PropPlacement, StationPlacement, WallSegment } from '../types';
 
 export function room(width: number, depth: number): Rect {
@@ -26,6 +27,36 @@ export function shell(b: Rect, color: string): WallSegment[] {
 
 export function prop(asset: string, x: number, z: number, rot = 0, scale = 1): PropPlacement {
   return { asset, x, z, rot, scale };
+}
+
+export const halfWall = 0.09;
+/** The cutaway doorway model spans 4u, with a 3.52u clear opening. */
+const halfDoor = 2;
+
+/** A low interior wall running along `axis` from `from` to `to`, `at` across. */
+export function partition(axis: 'x' | 'z', from: number, to: number, at = 0): WallSegment {
+  const along = axis === 'x';
+  const mid = (from + to) / 2;
+  const half = (to - from) / 2;
+  return {
+    x: along ? mid : at,
+    z: along ? at : mid,
+    hw: along ? half : halfWall,
+    hd: along ? halfWall : half,
+    height: 0.54,
+    style: 'partition',
+    color: '#D1DCD1',
+  };
+}
+
+/** A partition with a doorway (model and opening) centered on each of `doors`. */
+export function doorWall(axis: 'x' | 'z', at: number, from: number, to: number, doors: number[]) {
+  return {
+    walls: spans(from, to, doors, halfDoor).map(([a, b]) => partition(axis, a, b, at)),
+    props: doors.map((d) =>
+      axis === 'x' ? prop('doorway', d, at) : prop('doorway', at, d, Math.PI / 2),
+    ),
+  };
 }
 
 export function dock(x: number, z: number, rot = 0): StationPlacement {

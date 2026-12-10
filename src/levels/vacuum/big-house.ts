@@ -1,26 +1,10 @@
-import type { LevelSpec, WallSegment } from '../types';
-import { dock, hiddenStars, prop, room, shell, trail } from './room';
+import type { LevelSpec } from '../types';
+import { dock, halfWall, hiddenStars, partition, prop, room, shell, trail } from './room';
 
 const bounds = room(19, 14.5);
 const sideDoor = 4.65;
 const endDoor = 3.52;
 const halfDoor = 2; // The cutaway doorway model spans 4u, with a 3.52u clear opening.
-const halfWall = 0.09;
-
-function partition(axis: 'x' | 'z', from: number, to: number): WallSegment {
-  const across = axis === 'x';
-  const mid = (from + to) / 2;
-  const half = (to - from) / 2;
-  return {
-    x: across ? mid : 0,
-    z: across ? 0 : mid,
-    hw: across ? half : halfWall,
-    hd: across ? halfWall : half,
-    height: 0.54,
-    style: 'partition',
-    color: '#D1DCD1',
-  };
-}
 
 export const bigHouse: LevelSpec = {
   id: 'big-house',

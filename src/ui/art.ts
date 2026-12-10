@@ -130,8 +130,10 @@ function scenery(kind: RobotKind, n: number, portrait: boolean) {
         at(54, 58, 0.93, fridge) + at(148, 103, 1.16, table),
         at(64, 80, 1.27, bed),
         at(99, 51, 0.76, cottage),
+        at(52, 92, 0.72, sofa) + at(166, 84, 0.82, bed),
+        at(38, 52, 0.72, fridge) + at(104, 100, 0.86, table) + at(182, 88, 0.66, sofa),
       ][n - 1] ?? '';
-    return `<rect width="320" height="200" fill="${['#f5dba8', '#d7e7d8', '#e5daf0', '#ecd4b0'][n - 1] ?? '#f5dfb8'}"/>
+    return `<rect width="320" height="200" fill="${['#f5dba8', '#d7e7d8', '#e5daf0', '#ecd4b0', '#dfe5f3', '#eedfcb'][n - 1] ?? '#f5dfb8'}"/>
       <path d="M0 134h320v66H0Z" fill="#e5c597"/><path d="M0 132h320" stroke="#fff2cf" stroke-width="7"/>
       <g stroke="#cbae85" stroke-width="1.5" opacity=".7"><path d="M0 169h320m-300-34-27 65m95-66-12 65m79-65v65m66-65 14 64m56-65 25 64"/></g>
       ${at(25, 27, 0.88, windowArt)}${at(291, 105, 0.63, plant)}
@@ -149,6 +151,8 @@ function scenery(kind: RobotKind, n: number, portrait: boolean) {
       at(151, 149, 1.45, pond),
       at(167, 70, 1.04, swing) +
         `<g ${stroke} stroke="#8c9b83" stroke-width="3"><path d="m75 155 11-70h22l14 69" fill="none"/><path d="M87 82h20q6 30 20 44 14 15 24 15v9q-17 2-32-14-18-18-23-44H85Z" fill="#ec9c78"/></g>`,
+      at(84, 84, 0.86, tree) + at(146, 70, 1.02, tree) + at(208, 88, 0.8, tree),
+      at(92, 156, 0.9, pond) + at(160, 78, 0.82, swing) + at(244, 92, 0.72, tree),
     ][n - 1] ?? '';
   return `<rect width="320" height="200" fill="#d1e8e1"/>${at(27, 25, 0.72, cloud)}${at(222, 31, 0.54, cloud)}<circle cx="259" cy="40" r="17" fill="#f7cf79"/>
     <path d="M0 110q71-50 156-23 80-38 164-12v125H0Z" fill="#abcaa5"/><path d="M0 129q99-31 170-9 66-28 150-18v98H0Z" fill="#bdd086"/>

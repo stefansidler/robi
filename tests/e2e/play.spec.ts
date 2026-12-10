@@ -11,8 +11,15 @@ declare global {
 
 test.use({ viewport: { width: 900, height: 640 } });
 const adventures = {
-  vacuum: ['living-room', 'kitchen', 'kids-room', 'big-house'],
-  mower: ['front-lawn', 'flower-garden', 'pond-yard', 'playground-park'],
+  vacuum: ['living-room', 'kitchen', 'kids-room', 'big-house', 'family-home', 'mansion'],
+  mower: [
+    'front-lawn',
+    'flower-garden',
+    'pond-yard',
+    'playground-park',
+    'apple-orchard',
+    'big-park',
+  ],
 } as const;
 
 async function enter(page: Page, robot: RobotKind, capture?: (name: string) => Promise<void>) {
@@ -111,7 +118,7 @@ test('switches behind a moving robot without restarting and remembers the view f
 });
 
 for (const robot of ['vacuum', 'mower'] as const) {
-  test(`all four ${robot} levels render and can be driven to the celebration`, async ({
+  test(`all six ${robot} levels render and can be driven to the celebration`, async ({
     page,
   }, info) => {
     test.setTimeout(180_000);
@@ -154,7 +161,7 @@ for (const robot of ['vacuum', 'mower'] as const) {
       expect(colors, `painted playfield for ${id}`).toBeGreaterThan(20);
       await finishByDriving(page);
       if (i === 0) await page.screenshot({ path: info.outputPath('complete.png') });
-      if (i < 3) await page.getByTestId('next').click();
+      if (i < adventures[robot].length - 1) await page.getByTestId('next').click();
     }
     expect(errors).toEqual([]);
   });

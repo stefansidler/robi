@@ -92,7 +92,7 @@ export interface LevelSpec {
   /** Unique, kebab-case, e.g. 'living-room'. */
   id: string;
   robot: RobotKind;
-  /** 1-based position within the robot's four levels. */
+  /** 1-based position within the robot's levels. */
   number: number;
   /** Basename (no extension) of the level-select thumbnail in public/thumbs. Defaults to the level id. */
   thumb?: string;

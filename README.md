@@ -1,6 +1,6 @@
 # Robi
 
-A little 3D driving game for small hands. Pick a robot vacuum to collect crumbs indoors, or a robot lawnmower to cut paths through the grass. All eight places are open from the start. There are no timers, enemies or game-over screens.
+A little 3D driving game for small hands. Pick a robot vacuum to collect crumbs indoors, or a robot lawnmower to cut paths through the grass. All twelve places are open from the start. There are no timers, enemies or game-over screens.
 
 **Play online:** https://stefansidler.github.io/robi/
 
@@ -25,8 +25,12 @@ Tap the **camera button next to the horn** to see the room or garden from just b
 | Kitchen     | Flower garden   |
 | Kids' room  | Pond yard       |
 | Big house   | Playground park |
+| Family home | Apple orchard   |
+| Mansion     | Big park        |
 
-Pick up crumbs or mow the lawn, then follow the home arrow into a charging station to finish. Mowing finishes with a sweep at 95% coverage. Each level has three **optional** stars; a replay never erases a better score.
+Family home and Mansion are houses with six or seven rooms joined by doorways. Apple orchard and Big park are large gardens split by hedges and paths, each with three charging stations.
+
+Pick up crumbs or mow the lawn, then follow the home arrow into a charging station to finish. Mowing finishes with a sweep at 95% coverage, or 85% in the two biggest gardens. Each level has three **optional** stars; a replay never erases a better score.
 
 ### Batteries and grown-up controls
 

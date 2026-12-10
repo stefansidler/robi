@@ -1,5 +1,6 @@
 import type { Collider, Rect, StarDef } from '../../sim/types';
-import type { FloorPatch, LevelSpec, PropPlacement, StationPlacement } from '../types';
+import { spans } from '../spans';
+import type { FloorPatch, LevelSpec, PropPlacement, StationPlacement, WallSegment } from '../types';
 
 type Walk = { rect: Rect } | { circle: { x: number; z: number; r: number } };
 type GardenPatch = Walk & { surface: 'path' | 'sand'; tint?: string };
@@ -14,8 +15,11 @@ interface Garden {
   props: PropPlacement[];
   stations: StationPlacement[];
   stars: StarDef[];
+  walls?: WallSegment[];
   batteryStart?: number;
   follow?: boolean;
+  /** Share of the lawn to cut; bigger gardens finish a little earlier. */
+  finishAt?: number;
 }
 
 export function rect(x0: number, z0: number, x1: number, z1: number): Rect {
@@ -42,6 +46,28 @@ export function prop(asset: string, x: number, z: number, rot = 0, scale = 1): P
 
 export function dock(x: number, z: number, rot = 0): StationPlacement {
   return { model: 'station_mower', x, z, rot };
+}
+
+/** A low hedge running along `axis` at `at` across, with a mower-wide gap centered on each of `gaps`. */
+export function hedgeRow(
+  axis: 'x' | 'z',
+  at: number,
+  from: number,
+  to: number,
+  gaps: number[],
+): WallSegment[] {
+  return spans(from, to, gaps, 1.75).map(([a, b]) => {
+    const mid = (a + b) / 2;
+    const half = (b - a) / 2;
+    return {
+      x: axis === 'x' ? mid : at,
+      z: axis === 'x' ? at : mid,
+      hw: axis === 'x' ? half : 0.3,
+      hd: axis === 'x' ? 0.3 : half,
+      height: 0.72,
+      style: 'hedge',
+    };
+  });
 }
 
 /** Drive-over stones on one soft, continuous gravel walk, not isolated blades between cobbles. */
@@ -91,7 +117,7 @@ export function garden(g: Garden): LevelSpec {
       theme: 'garden',
       background: g.background,
       floors,
-      walls: [],
+      walls: g.walls ?? [],
       props: g.props,
       camera: g.follow
         ? { mode: 'follow', pitchDeg: 59, followSpan: 13.5 }
@@ -100,6 +126,6 @@ export function garden(g: Garden): LevelSpec {
     stations: g.stations,
     stars: g.stars,
     batteryStart: g.batteryStart,
-    mow: { area: grass, exclude: g.paths.map(patchMask) },
+    mow: { area: grass, exclude: g.paths.map(patchMask), finishAt: g.finishAt },
   };
 }

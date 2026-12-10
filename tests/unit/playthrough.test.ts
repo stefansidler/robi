@@ -79,7 +79,7 @@ describe('bot driving fixtures', () => {
 });
 
 for (const robot of ['vacuum', 'mower'] as const) {
-  for (const number of [1, 2, 3, 4]) {
+  for (const number of [1, 2, 3, 4, 5, 6]) {
     for (const mode of ['normal', 'frequent'] as const) {
       it(`${robot} ${number} completes on ${mode} without a rescue`, async () => {
         const { levelsFor } = await import('../../src/levels');

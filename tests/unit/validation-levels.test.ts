@@ -86,14 +86,14 @@ it('rescues a vacuum in the fixture from distant floor and physical margins', ()
 
 it('validates the full shipped registry, not an empty or partial level list', async () => {
   const { LEVELS, levelsFor } = await import('../../src/levels');
-  expect(new Set(LEVELS.map((l) => l.id)).size).toBe(8);
+  expect(new Set(LEVELS.map((l) => l.id)).size).toBe(12);
   for (const robot of ['vacuum', 'mower'] as const) {
-    expect(levelsFor(robot).map((l) => l.number)).toEqual([1, 2, 3, 4]);
+    expect(levelsFor(robot).map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6]);
   }
 });
 
 for (const robot of ['vacuum', 'mower'] as const) {
-  for (const number of [1, 2, 3, 4]) {
+  for (const number of [1, 2, 3, 4, 5, 6]) {
     it(`${robot} ${number} has accessible objectives, wide routes and a station within reserve`, async () => {
       const { levelsFor } = await import('../../src/levels');
       const level = levelsFor(robot).find((l) => l.number === number);

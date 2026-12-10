@@ -18,8 +18,15 @@ interface Callbacks {
 type Screen = 'title' | 'robots' | 'levels' | 'playing' | 'complete' | 'error';
 
 const names: Record<RobotKind, string[]> = {
-  vacuum: ['Living room', 'Kitchen', 'Kids’ room', 'Big house'],
-  mower: ['Front lawn', 'Flower garden', 'Pond yard', 'Playground park'],
+  vacuum: ['Living room', 'Kitchen', 'Kids’ room', 'Big house', 'Family home', 'Mansion'],
+  mower: [
+    'Front lawn',
+    'Flower garden',
+    'Pond yard',
+    'Playground park',
+    'Apple orchard',
+    'Big park',
+  ],
 };
 const nameOf = (level: LevelDef) => names[level.robot][level.number - 1] ?? level.id;
 const caps = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

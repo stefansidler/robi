@@ -52,6 +52,8 @@ export interface PropPlacement {
   scale?: number;
   /** false = decor only: no collider even if the manifest defines one. Default true. */
   collide?: boolean;
+  /** true = a loose toy that the robot can push and tumble. */
+  movable?: boolean;
 }
 
 export interface CameraDef {

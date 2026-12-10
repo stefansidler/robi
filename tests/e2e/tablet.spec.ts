@@ -19,7 +19,7 @@ test('portrait touch play honors the grown-up hold and persists battery settings
   await contact(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(page.getByRole('dialog')).toBeVisible();
   await release();
-  await page.getByText('Off', { exact: true }).tap();
+  await page.getByText('Aus', { exact: true }).tap();
   await expect(page.getByTestId('battery-mode-off')).toBeChecked();
   await page.getByTestId('parent-close').tap();
   await page.reload();

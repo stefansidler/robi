@@ -16,6 +16,7 @@ import { getAsset } from '../assets/manifest';
 import { ASSET, collectibleAssetId, NODE } from '../assets/names';
 import { assetUrl } from '../core/url';
 import type { LevelDef } from '../levels/types';
+import { isLooseToy, TOYS } from '../physics/toys';
 import { disposeTrees } from './resources';
 
 export type Models = ReadonlyMap<string, Group>;
@@ -26,7 +27,9 @@ export async function loadModels(level: LevelDef): Promise<Models> {
   const ids = new Set([
     robotAsset(level),
     ASSET.bolt,
-    ...level.scene.props.map((p) => p.asset),
+    ...level.scene.props.flatMap((p) =>
+      isLooseToy(p) ? TOYS[p.asset].map((part) => part.asset) : [p.asset],
+    ),
     ...level.sim.stations.map((s) => s.model),
     ...level.sim.collectibles.map((c) => collectibleAssetId(c.kind, c.variant)),
   ]);
@@ -149,6 +152,8 @@ export function placeProps(
   const pose = new Object3D();
   const motion: ((time: number) => void)[] = [];
   for (const p of level.scene.props) {
+    // Loose toys are drawn from the physics bodies instead.
+    if (isLooseToy(p)) continue;
     const group = placements.get(p.asset) ?? [];
     group.push(p);
     placements.set(p.asset, group);
@@ -157,8 +162,7 @@ export function placeProps(
     const tags = getAsset(asset).tags ?? [];
     const floating = tags.includes('floating'),
       duck = tags.includes('pond_decor'),
-      hedgehog = asset === 'toy_hedgehog';
-    const moving = floating || duck || hedgehog;
+      moving = floating || duck;
     const batch = new ModelBatch(scene, templates.get(asset)!, group.length, moving, !moving);
     const place = (time: number) => {
       group.forEach((p, i) => {
@@ -180,10 +184,6 @@ export function placeProps(
           pose.position.y = 0.13 + 0.016 * Math.sin(2.4 * a);
           pose.rotation.y += 0.12 * Math.sin(a * 0.84);
           pose.rotation.z = 0.038 * Math.sin(2 * a);
-        } else if (hedgehog) {
-          // A sniff and a slow breath, without walking away from its authored collider.
-          pose.rotation.x = -0.042 * (1 + Math.sin(2.2 * a));
-          pose.scale.y *= 1 + 0.019 * Math.cos(3.1 * a);
         }
         pose.updateMatrix();
         batch.put(i, pose.matrix);

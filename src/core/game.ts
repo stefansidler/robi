@@ -111,7 +111,7 @@ export function startGame(app: HTMLElement) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute(
       'aria-label',
-      `${level.robot === 'vacuum' ? 'Robot vacuum' : 'Robot mower'} play area`,
+      `${level.robot === 'vacuum' ? 'Saugroboter' : 'Mähroboter'}-Spielfeld`,
     );
     canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
     stage.prepend(canvas);

@@ -26,7 +26,14 @@ export function shell(b: Rect, color: string): WallSegment[] {
 }
 
 export function prop(asset: string, x: number, z: number, rot = 0, scale = 1): PropPlacement {
-  return { asset, x, z, rot, scale };
+  return {
+    asset,
+    x,
+    z,
+    rot,
+    scale,
+    movable: ['blocks', 'teddy', 'toy_ball', 'toy_car'].includes(asset),
+  };
 }
 
 export const halfWall = 0.09;

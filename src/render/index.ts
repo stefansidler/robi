@@ -9,6 +9,7 @@ import { Guidance } from './guidance';
 import { Items } from './items';
 import { Lawn } from './lawn';
 import { loadModels, placeProps, type Models } from './models';
+import { Toys } from './toys';
 import { Occluders } from './occluders';
 import { Particles } from './particles';
 import { blobTexture } from './patterns';
@@ -113,6 +114,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
     placeScenery(scene, level, lawn, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
     const ambient = placeProps(scene, level, models);
     const blob = blobTexture();
+    const toys = new Toys(scene, level, models, blob);
     const robot = new LittleRobot(scene, models, level, tint, blob);
     const items = new Items(scene, level, models, blob);
     const guide = new Guidance(scene, level, models),
@@ -219,6 +221,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
       occluders!.update(chasing ? rig.camera.position : null, rx, rz, dt);
       if (s.mow) lawn?.update(s.mow);
       ambient(t);
+      toys.update(t, s.robot, dt, rx, rz);
       items.update(s, t, events, rx, rz);
       guide.update(s, t, events, rx, rz);
       particles.update(s, t, events, rx, rz);

@@ -89,6 +89,122 @@
         }
       ]
     },
+    "block_blue": {
+      "id": "block_blue",
+      "file": "models/block_blue.glb",
+      "category": "indoor",
+      "tris": 396,
+      "bytes": 9216,
+      "bbox": {
+        "min": [
+          -0.2025,
+          0,
+          -0.2175
+        ],
+        "max": [
+          0.2025,
+          0.405,
+          0.2175
+        ]
+      },
+      "colliders": [
+        {
+          "kind": "box",
+          "x": 0,
+          "z": 0,
+          "hw": 0.2025,
+          "hd": 0.2175,
+          "rot": 0
+        }
+      ]
+    },
+    "block_green": {
+      "id": "block_green",
+      "file": "models/block_green.glb",
+      "category": "indoor",
+      "tris": 540,
+      "bytes": 11868,
+      "bbox": {
+        "min": [
+          -0.2025,
+          0,
+          -0.2175
+        ],
+        "max": [
+          0.2025,
+          0.44,
+          0.2175
+        ]
+      },
+      "colliders": [
+        {
+          "kind": "box",
+          "x": 0,
+          "z": 0,
+          "hw": 0.2025,
+          "hd": 0.2175,
+          "rot": 0
+        }
+      ]
+    },
+    "block_red": {
+      "id": "block_red",
+      "file": "models/block_red.glb",
+      "category": "indoor",
+      "tris": 396,
+      "bytes": 9208,
+      "bbox": {
+        "min": [
+          -0.2025,
+          0,
+          -0.2175
+        ],
+        "max": [
+          0.2025,
+          0.405,
+          0.2175
+        ]
+      },
+      "colliders": [
+        {
+          "kind": "box",
+          "x": 0,
+          "z": 0,
+          "hw": 0.2025,
+          "hd": 0.2175,
+          "rot": 0
+        }
+      ]
+    },
+    "block_yellow": {
+      "id": "block_yellow",
+      "file": "models/block_yellow.glb",
+      "category": "indoor",
+      "tris": 396,
+      "bytes": 9224,
+      "bbox": {
+        "min": [
+          -0.2025,
+          0,
+          -0.2175
+        ],
+        "max": [
+          0.2025,
+          0.405,
+          0.2175
+        ]
+      },
+      "colliders": [
+        {
+          "kind": "box",
+          "x": 0,
+          "z": 0,
+          "hw": 0.2025,
+          "hd": 0.2175,
+          "rot": 0
+        }
+      ]
+    },
     "blocks": {
       "id": "blocks",
       "file": "models/blocks.glb",

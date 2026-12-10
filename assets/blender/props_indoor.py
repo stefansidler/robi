@@ -279,6 +279,37 @@ def play_blocks():
     cylinder(0.081, 0.035, (0.225, 0.214, 0.232), axis="z", segments=12, bevel=0.015, material=gold)
 
 
+def _toy_block(color, label, top_pips=False):
+    """One loose cube of the tower; physics treats it as a 0.405 cube whose pivot is its floor center."""
+    body = mat(f"{label}Block", color)
+    trim = mat(f"{label}Sticker", "rug_cream" if color != "block_yellow" else "block_red")
+    _box((0.405, 0.405, 0.405), (0, 0.2025, 0), body, 0.065)
+    for s in (-1, 1):
+        cylinder(0.081, 0.03, (0, 0.2025, s * 0.2025), axis="z", segments=12, bevel=0.012, material=trim)
+    if top_pips:
+        cylinder(0.092, 0.035, (0, 0.4225, 0), segments=12, bevel=0.014, material=trim)
+
+
+@asset("block_red", "indoor")
+def block_red():
+    _toy_block("block_red", "Red")
+
+
+@asset("block_blue", "indoor")
+def block_blue():
+    _toy_block("block_blue", "Blue")
+
+
+@asset("block_yellow", "indoor")
+def block_yellow():
+    _toy_block("block_yellow", "Yellow")
+
+
+@asset("block_green", "indoor")
+def block_green():
+    _toy_block("block_green", "Green", top_pips=True)
+
+
 @asset("toy_ball", "indoor", colliders=[circle(0, 0, 0.285)])
 def stripe_ball():
     blue = mat("BlueRubber", "block_blue")

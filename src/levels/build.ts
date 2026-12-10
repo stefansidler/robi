@@ -24,7 +24,7 @@ export function buildLevel(spec: LevelSpec, mf: Manifest = realManifest): LevelD
   for (const p of spec.scene.props) {
     const info = mf.assets[p.asset];
     if (!info) throw new Error(`Level "${spec.id}": unknown prop asset "${p.asset}"`);
-    if (p.collide === false) continue;
+    if (p.collide === false || p.movable) continue;
     const place = { x: p.x, z: p.z, rot: p.rot ?? 0, scale: p.scale };
     for (const c of info.colliders) colliders.push(transformCollider(c, place));
   }

@@ -74,6 +74,14 @@ describe('buildLevel', () => {
     }
   });
 
+  it('leaves movable props out of the static collision geometry', () => {
+    const level = spec();
+    level.scene.props.push({ asset: 'sofa', x: 1, z: 2, movable: true });
+    const built = buildLevel(level, mf);
+    expect(built.sim.colliders).toHaveLength(3);
+    expect(built.scene.props.at(-1)?.movable).toBe(true);
+  });
+
   it('computes the station park spot and heading in world space', () => {
     const lvl = buildLevel(spec(), mf);
     const st = lvl.sim.stations[0]!;

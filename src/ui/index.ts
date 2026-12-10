@@ -18,18 +18,17 @@ interface Callbacks {
 type Screen = 'title' | 'robots' | 'levels' | 'playing' | 'complete' | 'error';
 
 const names: Record<RobotKind, string[]> = {
-  vacuum: ['Living room', 'Kitchen', 'Kids’ room', 'Big house', 'Family home', 'Mansion'],
+  vacuum: ['Wohnzimmer', 'Küche', 'Kinderzimmer', 'Großes Haus', 'Familienhaus', 'Villa'],
   mower: [
-    'Front lawn',
-    'Flower garden',
-    'Pond yard',
-    'Playground park',
-    'Apple orchard',
-    'Big park',
+    'Vorgarten',
+    'Blumengarten',
+    'Garten am Teich',
+    'Spielplatz',
+    'Apfelgarten',
+    'Großer Park',
   ],
 };
 const nameOf = (level: LevelDef) => names[level.robot][level.number - 1] ?? level.id;
-const caps = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const holdRing =
   '<svg class="r-hold-ring" aria-hidden="true" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" pathLength="100"/></svg>';
 const action = (act: string, label: string, html: string, cls: string, test = act) =>
@@ -37,17 +36,17 @@ const action = (act: string, label: string, html: string, cls: string, test = ac
 
 function holdButton(compact = false) {
   return `<button type="button" data-hold="parent" data-testid="parent" class="r-hold ${compact ? 'r-round' : 'r-parent-link'}"
-    data-hint="Hold to open" aria-description="Hold for about one second. On a keyboard, hold Space or Enter."
-    aria-label="Hold to open parent corner" title="Hold to open parent corner">
-    <span class="r-hold-symbol">${holdRing}${icon('lock')}</span>${compact ? '' : '<span>Grown-ups</span><small>Hold</small>'}</button>`;
+    data-hint="Zum Öffnen gedrückt halten" aria-description="Etwa eine Sekunde gedrückt halten. Auf der Tastatur die Leertaste oder Eingabetaste gedrückt halten."
+    aria-label="Elternbereich öffnen" title="Zum Öffnen gedrückt halten">
+    <span class="r-hold-symbol">${holdRing}${icon('lock')}</span>${compact ? '' : '<span>Für Erwachsene</span><small>Halten</small>'}</button>`;
 }
 /** The view button pictures the view it switches to. */
 const viewButton = (thirdPerson: boolean) =>
   [
     icon(thirdPerson ? 'view-above' : 'view-behind'),
-    thirdPerson ? 'Switch to the view from above' : 'Switch to the view from behind the robot',
+    thirdPerson ? 'Zur Draufsicht wechseln' : 'Zur Ansicht hinter dem Roboter wechseln',
   ] as const;
-function masthead(back?: string, label = 'Back') {
+function masthead(back?: string, label = 'Zurück') {
   return `<header class="r-mast">${back ? action(back, label, icon('back'), 'r-round r-back') : ''}
     <div class="r-brand" aria-label="Robi Play Club"><span class="r-brand-stamp">${icon('badge')}</span><span>Robi <b>Play Club</b></span></div>
     ${holdButton()}</header>`;
@@ -145,39 +144,47 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
       'title',
       `<div class="r-page r-title-page">${hills}${masthead()}
       <main class="r-cover"><div class="r-cover-copy">
-        <p class="r-eyebrow r-title-kicker"><span></span> A little robot adventure</p>
+        <p class="r-eyebrow r-title-kicker"><span></span> Ein kleines Roboterabenteuer</p>
         <h1 tabindex="-1"><span class="r-sr">Robi</span>${wordmark()}</h1>
-        <p class="r-tagline">Little helpers. Big adventures.</p>
-        ${action('start', 'Play', `${icon('play')}<span>Play</span>`, 'r-primary r-start', 'title-start')}
+        <p class="r-tagline">Kleine Helfer. Große Abenteuer.</p>
+        ${action('start', 'Spielen', `${icon('play')}<span>Spielen</span>`, 'r-primary r-start', 'title-start')}
       </div><div class="r-cover-art">${playIsland()}</div></main>
-      <footer class="r-cover-foot"><span>${icon('touch')} Touch to drive</span><i></i><span>${icon('keys')} Arrow keys</span><i></i><span>${icon('pad')} Gamepad</span></footer>
+      <footer class="r-cover-foot"><span>${icon('touch')} Zum Fahren berühren</span><i></i><span>${icon('keys')} Pfeiltasten</span><i></i><span>${icon('pad')} Gamepad</span></footer>
     </div>`,
     );
   }
   function palette() {
-    return `<div class="r-paintbox" role="group" aria-label="Robot paint colors"><span class="r-paint-label">${icon('paint')}<span>Paint box</span></span>
+    const colorNames: Record<string, string> = {
+      Original: 'Original',
+      Sky: 'Himmelblau',
+      Leaf: 'Blattgrün',
+      Peach: 'Pfirsich',
+      Lilac: 'Flieder',
+      Honey: 'Honiggelb',
+    };
+    return `<div class="r-paintbox" role="group" aria-label="Roboterfarben"><span class="r-paint-label">${icon('paint')}<span>Farben</span></span>
       ${[{ name: 'Original', color: null }, ...paintbox]
-        .map(
-          ({ name, color }) =>
-            `<button type="button" class="r-swatch ${color ? '' : 'r-original'}" style="${color ? `--swatch:${color}` : ''}"
-        aria-label="${name} color" title="${name} color" data-paint="${color ?? ''}" data-testid="tint-${name.toLowerCase()}" aria-pressed="${book.tint === color}">
-        <i>${icon('check')}</i></button>`,
-        )
+        .map(({ name, color }) => {
+          const label = colorNames[name]!;
+          return `<button type="button" class="r-swatch ${color ? '' : 'r-original'}" style="${color ? `--swatch:${color}` : ''}"
+        aria-label="Farbe ${label}" title="Farbe ${label}" data-paint="${color ?? ''}" data-testid="tint-${name.toLowerCase()}" aria-pressed="${book.tint === color}">
+        <i>${icon('check')}</i></button>`;
+        })
         .join('')}</div>`;
   }
   function robotPicker() {
     const cards = (['vacuum', 'mower'] as const)
       .map(
         (type) =>
-          `<button type="button" class="r-robot-card r-${type}" data-kind="${type}" aria-label="Choose ${type}" data-testid="robot-${type}" style="--paint:${book.robotTint(type)}">
+          `<button type="button" class="r-robot-card r-${type}" data-kind="${type}" aria-label="${type === 'vacuum' ? 'Saugroboter' : 'Mähroboter'} auswählen" data-testid="robot-${type}" style="--paint:${book.robotTint(type)}">
       <div class="r-robot-scene">${sceneCard(type, 1, true)}<span class="r-corner-stamp">${icon(type === 'vacuum' ? 'home' : 'leaf')}</span></div>
-      <div class="r-robot-caption"><strong>${caps(type)}</strong><span>${icon('arrow')}</span></div></button>`,
+      <div class="r-robot-caption"><strong>${type === 'vacuum' ? 'Saugroboter' : 'Mähroboter'}</strong><span>${icon('arrow')}</span></div></button>`,
       )
       .join('');
     paintScreen(
       'robots',
-      `<div class="r-page">${hills}${masthead('title', 'Back to title')}
-      <main class="r-menu-body r-garage">${heading('The garage', 'Pick a helper', 'badge')}
+      `<div class="r-page">${hills}${masthead('title', 'Zurück zum Start')}
+      <main class="r-menu-body r-garage">${heading('Die Garage', 'Wähle deinen Helfer', 'badge')}
       <div class="r-robots">${cards}</div>${palette()}</main></div>`,
     );
   }
@@ -187,15 +194,15 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
       .map((level) => {
         const count = book.stars(level.id);
         return `<button type="button" class="r-level-card" data-level="${esc(level.id)}" data-testid="level-${esc(level.id)}"
-        aria-label="Level ${level.number}: ${esc(nameOf(level))}" aria-description="${count} of ${level.sim.stars.length} stars found">
+        aria-label="Level ${level.number}: ${esc(nameOf(level))}" aria-description="${count} von ${level.sim.stars.length} Sternen gefunden">
         <div class="r-level-picture">${sceneCard(kind, level.number)}<img class="r-level-shot" alt="" draggable="false"></div>
         <div class="r-level-caption"><strong>${level.number}</strong><span class="r-stars" aria-hidden="true">${starRow(count, level.sim.stars.length)}</span></div></button>`;
       })
       .join('');
     paintScreen(
       'levels',
-      `<div class="r-page">${hills}${masthead('robots', 'Back to robots')}
-      <main class="r-menu-body r-levels">${heading(kind === 'vacuum' ? 'Indoor adventures' : 'Outdoor adventures', kind === 'vacuum' ? 'Pick a room' : 'Pick a garden', kind === 'vacuum' ? 'home' : 'leaf')}
+      `<div class="r-page">${hills}${masthead('robots', 'Zurück zur Roboterauswahl')}
+      <main class="r-menu-body r-levels">${heading(kind === 'vacuum' ? 'Abenteuer drinnen' : 'Abenteuer draußen', kind === 'vacuum' ? 'Wähle ein Zimmer' : 'Wähle einen Garten', kind === 'vacuum' ? 'home' : 'leaf')}
       <div class="r-postcards">${cards}</div></main></div>`,
     );
     root.querySelectorAll<HTMLImageElement>('.r-level-shot').forEach((img, i) => {
@@ -210,24 +217,24 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
     current = level;
     kind = level.robot;
     const mowing = kind === 'mower';
-    const goal = mowing ? 'Grass mown' : 'Items collected';
+    const goal = mowing ? 'Gemähtes Gras' : 'Gesammelte Krümel';
     const thirdPerson = book.settings.cameraView === 'third-person';
     const view = viewButton(thirdPerson);
     paintScreen(
       'playing',
-      `<section class="r-hud" aria-label="Game controls">
-      <div class="r-hud-left"><div class="r-chip r-battery" data-testid="battery" role="meter" aria-label="Battery" aria-valuemin="0" aria-valuemax="100">
+      `<section class="r-hud" aria-label="Spielsteuerung">
+      <div class="r-hud-left"><div class="r-chip r-battery" data-testid="battery" role="meter" aria-label="Akku" aria-valuemin="0" aria-valuemax="100">
         <span class="r-battery-sign">${icon('bolt')}</span><span class="r-cells">${'<i></i>'.repeat(5)}</span></div>
       <div class="r-chip r-progress" role="progressbar" aria-label="${goal}" aria-valuemin="0" aria-valuemax="100">
         ${icon(mowing ? 'grass' : 'cookie')}<span class="r-track"><i></i></span></div>
       <div class="r-chip r-star-chip" role="img"></div></div>
-      <div class="r-hud-nav">${holdButton(true)}${action('levels', 'Back to levels', icon('back'), 'r-round r-exit', 'exit')}</div>
+      <div class="r-hud-nav">${holdButton(true)}${action('levels', 'Zurück zur Levelauswahl', icon('back'), 'r-round r-exit', 'exit')}</div>
       <div class="r-hud-bottom"><button type="button" class="r-round r-camera" data-action="camera" data-testid="camera"
-        aria-label="Third-person view" aria-pressed="${thirdPerson}" title="${view[1]}">${view[0]}</button>
-        ${action('beep', 'Beep', icon('beep'), 'r-beep')}</div>
-      <div class="r-tip" data-testid="battery-tutorial" hidden role="status" aria-label="Low battery. Drive to the plug to recharge.">${icon('battery')}${icon('arrow')}${icon('plug')}</div>
+        aria-label="${thirdPerson ? 'Ansicht hinter dem Roboter' : 'Draufsicht'}" aria-pressed="${thirdPerson}" title="${view[1]}">${view[0]}</button>
+        ${action('beep', 'Hupen', icon('beep'), 'r-beep')}</div>
+      <div class="r-tip" data-testid="battery-tutorial" hidden role="status" aria-label="Akku fast leer. Fahre zur Ladestation.">${icon('battery')}${icon('arrow')}${icon('plug')}</div>
       <div class="r-phase" hidden role="status"></div>
-      <div class="r-loading" role="status" aria-label="Loading level"><span>${icon('badge')}</span></div>
+      <div class="r-loading" role="status" aria-label="Level wird geladen"><span>${icon('badge')}</span></div>
     </section>`,
     );
     const battery = find('.r-battery'),
@@ -298,7 +305,7 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
         progress.setAttribute('aria-valuenow', String(percent));
         progress.setAttribute(
           'aria-valuetext',
-          mowing ? `${percent}% mown` : `${p.collected} of ${p.total} collected`,
+          mowing ? `${percent}% gemäht` : `${p.collected} von ${p.total} gesammelt`,
         );
         fill.style.transform = `scaleX(${percent / 100})`;
       }
@@ -308,7 +315,7 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
         book.recordStars(level.id, p.stars);
         stars.innerHTML = starRow(p.stars, p.starsTotal);
         stars.hidden = p.starsTotal === 0;
-        stars.setAttribute('aria-label', `${p.stars} of ${p.starsTotal} stars`);
+        stars.setAttribute('aria-label', `${p.stars} von ${p.starsTotal} Sternen`);
       }
       const phase =
         s.phase === 'rescue'
@@ -325,11 +332,11 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
         phaseEl.hidden = !phase;
         phaseEl.innerHTML =
           phase === 'home'
-            ? `${icon('arrow')}${icon('home')}<span class="r-sr">Time to go home</span>`
+            ? `${icon('arrow')}${icon('home')}<span class="r-sr">Zeit, nach Hause zu fahren</span>`
             : phase === 'charge'
-              ? `${icon('bolt')}${icon('plug')}<span class="r-sr">Charging</span>`
+              ? `${icon('bolt')}${icon('plug')}<span class="r-sr">Wird geladen</span>`
               : phase === 'asleep'
-                ? `${icon('moon')}<span class="r-sr">Resting before rolling home</span>`
+                ? `${icon('moon')}<span class="r-sr">Macht eine Pause</span>`
                 : '';
       }
     };
@@ -352,13 +359,13 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
     paintScreen(
       'complete',
       `<div class="r-page r-complete-page" data-testid="complete">${hills}
-      ${masthead('levels', 'Back to levels')}<div class="r-confetti" aria-hidden="true">${bits}</div>
-      <main class="r-finish" style="--paint:${book.robotTint(kind)}">${heading('Adventure complete', 'Nicely done!', 'flower')}
+      ${masthead('levels', 'Zurück zur Levelauswahl')}<div class="r-confetti" aria-hidden="true">${bits}</div>
+      <main class="r-finish" style="--paint:${book.robotTint(kind)}">${heading('Abenteuer geschafft', 'Gut gemacht!', 'flower')}
       <div class="r-medal">${medal(kind)}</div>
-      <div class="r-awards" role="img" aria-label="${s.progress.stars} of ${s.progress.starsTotal} stars">${starRow(s.progress.stars, s.progress.starsTotal)}</div>
-      <div class="r-finish-actions">${action('home', 'Home', icon('home'), 'r-secondary r-square')}
-      ${action('replay', 'Replay level', icon('replay'), 'r-secondary r-square')}
-      ${action('next', 'Next level', `<span>Next</span>${icon('arrow')}`, 'r-primary')}</div></main></div>`,
+      <div class="r-awards" role="img" aria-label="${s.progress.stars} von ${s.progress.starsTotal} Sternen">${starRow(s.progress.stars, s.progress.starsTotal)}</div>
+      <div class="r-finish-actions">${action('home', 'Startseite', icon('home'), 'r-secondary r-square')}
+      ${action('replay', 'Level wiederholen', icon('replay'), 'r-secondary r-square')}
+      ${action('next', 'Nächstes Level', `<span>Weiter</span>${icon('arrow')}`, 'r-primary')}</div></main></div>`,
     );
   }
   function error(message: string) {
@@ -367,8 +374,8 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
       'error',
       `<div class="r-page">${hills}${masthead()}
       <main class="r-error"><div class="r-error-mark">${icon('plug')}</div>
-      <h1 tabindex="-1">A little hiccup</h1><p role="alert">${esc(message)}</p>
-      ${action('home', 'Home', `${icon('home')} Home`, 'r-primary')}</main></div>`,
+      <h1 tabindex="-1">Ein kleines Problem</h1><p role="alert">${esc(message)}</p>
+      ${action('home', 'Startseite', `${icon('home')} Startseite`, 'r-primary')}</main></div>`,
     );
   }
   root.addEventListener('click', (e) => {
@@ -420,6 +427,7 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
         });
         callbacks.settings(book.settings);
         const [picture, hint] = viewButton(thirdPerson);
+        el.setAttribute('aria-label', thirdPerson ? 'Ansicht hinter dem Roboter' : 'Draufsicht');
         el.setAttribute('aria-pressed', String(thirdPerson));
         el.title = hint;
         el.innerHTML = picture;

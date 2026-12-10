@@ -1,42 +1,42 @@
 # Robi
 
-A little 3D driving game for small hands. Pick a robot vacuum to collect crumbs indoors, or a robot lawnmower to cut paths through the grass. All twelve places are open from the start. There are no timers, enemies or game-over screens.
+Ein kleines 3D-Fahrspiel für Kinderhände. Wähle einen Saugroboter, der drinnen Krümel einsammelt, oder einen Mähroboter, der draußen Bahnen durchs Gras fährt. Alle zwölf Orte sind von Anfang an offen. Es gibt keine Zeitlimits, Gegner oder Game-over-Bildschirme.
 
 **Play online:** https://stefansidler.github.io/robi/
 
 ## Play
 
-Use Node.js 24 and npm. The Blender models are included; Blender isn't needed to play.
+Verwende Node.js 24 und npm. Die Blender-Modelle sind enthalten; zum Spielen wird Blender nicht benötigt.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the address Vite prints. For a tablet on the same trusted Wi-Fi network, run `npm run dev:lan` and open the **Network** address on the tablet. For offline installation, use HTTPS rather than the plain HTTP LAN address.
+Öffne die von Vite angezeigte Adresse. Für ein Tablet im selben vertrauenswürdigen WLAN führe `npm run dev:lan` aus und öffne auf dem Tablet die **Network**-Adresse. Für eine Offline-Installation brauchst du HTTPS statt der einfachen HTTP-Adresse im lokalen Netzwerk.
 
-Tap Play, choose a robot and color, then tap a level picture. **Hold a finger or mouse button on the floor** to steer toward that spot; lift to stop. Arrow keys or WASD also steer. Tap the horn, tap the robot, or press Space/Enter to beep. A connected gamepad's left stick and A button also work.
+Tippe auf **Spielen**, wähle einen Roboter und seine Farbe und tippe dann auf ein Levelbild. **Halte einen Finger oder die Maustaste auf dem Boden gedrückt**, um den Roboter zu diesem Punkt zu lenken; lasse los, um anzuhalten. Du kannst auch mit den Pfeiltasten oder WASD steuern. Tippe auf die Hupe oder den Roboter oder drücke Leertaste/Eingabetaste, um zu hupen. Auch der linke Stick und die A-Taste eines verbundenen Gamepads funktionieren.
 
-Tap the **view button next to the horn** to see the room or garden from just behind the robot; its picture always shows the view you will switch to. The camera keeps the same distance everywhere: walls, doorframes and trees between it and the robot turn see-through instead of pushing the camera up. At a charging station, the camera pulls back to show the robot in its dock from the front, then eases behind the robot as it drives out. Tap the button again for the overhead view. Switching keeps your progress, and the game remembers your choice on this device.
+Tippe auf die **Ansichtstaste neben der Hupe**, um Zimmer oder Garten von hinter dem Roboter zu sehen. Das Symbol zeigt immer die Ansicht, zu der du wechselst. Die Kamera bleibt überall im gleichen Abstand: Wände, Türrahmen und Bäume zwischen Kamera und Roboter werden durchsichtig, statt die Kamera nach oben zu schieben. An der Ladestation zeigt die Kamera den Roboter von vorn in seiner Station und wechselt beim Herausfahren sanft hinter ihn. Tippe erneut auf die Taste für die Draufsicht. Dein Spielfortschritt bleibt beim Ansichtswechsel erhalten; das Spiel merkt sich deine Wahl auf diesem Gerät.
 
-| Vacuum      | Mower           |
-| ----------- | --------------- |
-| Living room | Front lawn      |
-| Kitchen     | Flower garden   |
-| Kids' room  | Pond yard       |
-| Big house   | Playground park |
-| Family home | Apple orchard   |
-| Mansion     | Big park        |
+| Saugroboter  | Mähroboter      |
+| ------------ | --------------- |
+| Wohnzimmer   | Vorgarten       |
+| Küche        | Blumengarten    |
+| Kinderzimmer | Garten am Teich |
+| Großes Haus  | Spielplatz      |
+| Familienhaus | Apfelgarten     |
+| Villa        | Großer Park     |
 
-Family home and Mansion are houses with six or seven rooms joined by doorways. Apple orchard and Big park are large gardens split by hedges and paths, each with three charging stations.
+Familienhaus und Villa sind Häuser mit sechs oder sieben Zimmern, die durch Türöffnungen verbunden sind. Apfelgarten und Großer Park sind weitläufige Gärten mit Hecken und Wegen und jeweils drei Ladestationen.
 
-Pick up crumbs or mow the lawn, then follow the home arrow into a charging station to finish. Mowing finishes with a sweep at 95% coverage, or 85% in the two biggest gardens. Each level has three **optional** stars; a replay never erases a better score.
+Sammle Krümel oder mähe den Rasen und folge dann dem Pfeil nach Hause zu einer Ladestation, um das Level abzuschließen. Beim Mähen wird das Level bei 95 % Flächenabdeckung beendet, in den zwei größten Gärten schon bei 85 %. Jedes Level hat drei **optionale** Sterne; bei einem erneuten Versuch bleibt eine bessere Punktzahl erhalten. Kleine Spielsachen reagieren auf echte Physik: Bälle rollen davon, Bauklotz-Türme stürzen ein, und Autos, Teddys und Igel rutschen und kippen, wenn der Roboter gegen sie fährt.
 
 ### Batteries and grown-up controls
 
-The five bars show the battery charge. Driving uses energy; sitting still does not. At 30% the robot gives a gentle warning and points the way to a station. Below 12% it slows down. Approach the station from the **open side** and it parks, charges, and backs out on its own. If the battery empties first, the robot naps and drives itself home. It keeps everything it has collected or mown.
+Die fünf Balken zeigen den Akkustand. Beim Fahren wird Energie verbraucht, im Stillstand nicht. Bei 30 % gibt der Roboter einen sanften Hinweis und zeigt den Weg zur Ladestation. Unter 12 % fährt er langsamer. Fahre von der **offenen Seite** an die Station heran: Der Roboter parkt, lädt auf und fährt anschließend selbstständig wieder heraus. Ist der Akku vorher leer, macht der Roboter ein Nickerchen und fährt dann von allein nach Hause. Alles Gesammelte und Gemähte bleibt erhalten.
 
-The back arrow in the top corner returns to the level pictures with a single tap. Hold the grown-up lock to change volume, music, steering style or battery mode. A full charge lasts about **90 seconds** of full-speed driving in Normal, **150** in Relaxed or **45** in Frequent. Off removes the battery mechanic. The first room and first lawn start partially charged to introduce the station. Settings, paint and stars stay in this browser; no account, analytics, external fonts or network services are used.
+Der Zurück-Pfeil in der oberen Ecke bringt dich mit einem Tippen zur Levelauswahl. Halte das Schloss für Erwachsene gedrückt, um Lautstärke, Musik, Steuerung oder Akkumodus zu ändern. Eine volle Ladung reicht für etwa **90 Sekunden** Fahrt mit voller Geschwindigkeit im normalen Modus, **150** im entspannten oder **45** im häufigen Modus. Bei „Aus“ gibt es keinen Akku. Im ersten Zimmer und auf dem ersten Rasen startet der Roboter mit teilweise geladenem Akku, damit du die Ladestation ausprobieren kannst. Einstellungen, Farbe und Sterne werden in diesem Browser gespeichert; es werden kein Konto, keine Analysedaten, externen Schriftarten oder Netzwerkdienste verwendet.
 
 For a first playtest, try steering away from the dock with one finger, turning around a piece of furniture, following a low-battery arrow and letting go while the robot charges. Try landscape and portrait. If docking interrupts the fun, switch to Relaxed or Off.
 

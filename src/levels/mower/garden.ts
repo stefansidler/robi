@@ -41,7 +41,14 @@ export function pathDisc(x: number, z: number, r: number, tint: string): GardenP
 }
 
 export function prop(asset: string, x: number, z: number, rot = 0, scale = 1): PropPlacement {
-  return { asset, x, z, rot, scale };
+  return {
+    asset,
+    x,
+    z,
+    rot,
+    scale,
+    movable: ['garden_ball', 'toy_hedgehog'].includes(asset),
+  };
 }
 
 export function dock(x: number, z: number, rot = 0): StationPlacement {

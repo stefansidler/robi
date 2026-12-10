@@ -70,9 +70,16 @@ async function finishByDriving(page: Page) {
 test('switches behind a moving robot without restarting and remembers the view for the other robot', async ({
   page,
 }, info) => {
-  await enter(page, 'vacuum');
-  const toggle = page.getByRole('button', { name: 'Third-person view' });
+  await page.goto('/?test');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByText('Kleine Helfer. Große Abenteuer.')).toBeVisible();
+  await page.getByTestId('title-start').click();
+  await page.getByTestId('robot-vacuum').click();
+  await page.getByTestId('level-living-room').click();
+  await page.waitForFunction(() => !!window.__robi);
+  const toggle = page.getByTestId('camera');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveAttribute('title', 'Zur Ansicht hinter dem Roboter wechseln');
   await page.keyboard.down('ArrowDown');
   await page.waitForFunction(() => window.__robi!.snapshot.progress.collected > 0);
   await page.keyboard.up('ArrowDown');
@@ -84,6 +91,7 @@ test('switches behind a moving robot without restarting and remembers the view f
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('title', 'Zur Draufsicht wechseln');
   expect(await page.evaluate(() => window.__robi!.snapshot.progress.collected)).toBe(before.score);
   // The vacuum is headed toward +Z; up in the chase view is down in the overhead view.
   await page.keyboard.down('ArrowUp');

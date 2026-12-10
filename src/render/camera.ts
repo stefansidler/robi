@@ -19,7 +19,32 @@ import type { Rect, V2 } from '../sim/types';
 
 const ground = new Plane(new Vector3(0, 1, 0), 0);
 const blockerPadding = 0.1;
+const chaseTargetY = 0.32;
 export type CameraView = 'overhead' | 'third-person';
+/** A station's park spot plus its model's half extents across and along the bay, and height. */
+export type CameraDock = V2 & {
+  heading: number;
+  halfWidth?: number;
+  halfDepth?: number;
+  height?: number;
+};
+const chaseFov = 50;
+const dockAimY = 0.38;
+const dockElevation = MathUtils.degToRad(30);
+
+/** A fixed, upright three-quarter view of a station from its open side. */
+interface DockShot {
+  yaw: number;
+  reach: number;
+  height: number;
+  /** +1/-1: the roomier side of the station, which the camera orbits past. */
+  side: number;
+  /** The station's own padded bounds, which enclose its parked robot. */
+  skip: readonly Box3[];
+  /** Aim slightly into the bay so the robot and the station's back both sit mid-frame. */
+  aimX: number;
+  aimZ: number;
+}
 
 /** Only stationary scenery casts shadows. Keep one obstacle per placed mesh, not per instance batch. */
 export function cameraBlockers(scene: Scene): Box3[] {
@@ -67,18 +92,21 @@ export class GameCamera {
   private fitZ = 0;
   private fit = true;
   private snap = true;
+  private dockGate = 0;
+  private shots: DockShot[] = [];
 
   constructor(
     private readonly bounds: Rect,
     private readonly def: CameraDef,
     private readonly tallest: number,
     private readonly blockers: readonly Box3[],
-    private readonly docks: readonly (V2 & { heading: number; height: number })[] = [],
+    private readonly docks: readonly CameraDock[] = [],
   ) {
     this.pitch = MathUtils.degToRad(clamp(def.pitchDeg ?? 58, 38, 78));
     this.pad = Math.max(0.35, def.padding ?? 1);
     this.tableFov = clamp(def.fov ?? 35, 20, 52);
     this.camera = new PerspectiveCamera(this.tableFov, 1, 0.1, 200);
+    this.frameDocks();
   }
 
   get steeringYaw(): number | null {
@@ -88,7 +116,7 @@ export class GameCamera {
   setMode(mode: CameraView): void {
     if (this.mode === mode) return;
     this.mode = mode;
-    this.camera.fov = mode === 'third-person' ? 50 : this.tableFov;
+    this.camera.fov = mode === 'third-person' ? chaseFov : this.tableFov;
     this.camera.updateProjectionMatrix();
     this.snap = true;
   }
@@ -131,12 +159,103 @@ export class GameCamera {
     camera.aspect = aspect;
     camera.far = Math.max(100, this.distance + (halfW + halfD) * 6);
     camera.updateProjectionMatrix();
+    this.frameDocks();
     this.snap = true;
   }
 
-  private clearReach(reach: number, height: number, subjectY: number): number {
+  /** Look into each station from the room, like peeking into a toy garage, past any furniture. */
+  private frameDocks(): void {
+    const b = this.bounds;
+    const park = new Vector3();
+    this.shots = this.docks.map((dock) => {
+      park.set(dock.x, 0.1, dock.z);
+      const skip = this.blockers.filter((box) => box.containsPoint(park));
+      const toCenterX = (b.x0 + b.x1) / 2 - dock.x;
+      const toCenterZ = (b.z0 + b.z1) / 2 - dock.z;
+      const side =
+        toCenterX * Math.cos(dock.heading) - toCenterZ * Math.sin(dock.heading) < 0 ? -1 : 1;
+      const aimX = 0.2 * Math.sin(dock.heading),
+        aimZ = 0.2 * Math.cos(dock.heading);
+      const shot = { yaw: 0, reach: 0, height: 0, side, skip, aimX, aimZ };
+      let best = -1;
+      this.boomRay.origin.set(dock.x, 0, dock.z);
+      for (const degrees of [30, 18, 42, 6, -12, -24]) {
+        // The robot noses into the station along its heading; the open side faces the other way.
+        const yaw = dock.heading + Math.PI - side * MathUtils.degToRad(degrees);
+        const distance = this.dockDistance(dock, yaw, aimX, aimZ);
+        const reach = distance * Math.cos(dockElevation),
+          height = dockAimY + distance * Math.sin(dockElevation);
+        this.boomRay.direction.set(Math.sin(yaw), 0, Math.cos(yaw));
+        const clear = this.clearReach(reach, height, chaseTargetY, skip);
+        if (clear / reach > best) {
+          best = clear / reach;
+          Object.assign(shot, { yaw, reach: clear, height });
+        }
+        if (best >= 0.92) break;
+      }
+      return shot;
+    });
+  }
+
+  /** The closest eye distance that keeps the whole station inside the frame on this screen. */
+  private dockDistance(dock: CameraDock, yaw: number, aimX: number, aimZ: number): number {
+    const ty = Math.tan(MathUtils.degToRad(chaseFov / 2)),
+      tx = ty * this.camera.aspect;
+    const fit = 0.86;
+    const hw = dock.halfWidth ?? 0.96,
+      hd = dock.halfDepth ?? 0.98,
+      top = Math.max(0.56, dock.height ?? 1.02);
+    const ce = Math.cos(dockElevation),
+      se = Math.sin(dockElevation);
+    // Camera basis for an upright eye at `yaw`, looking down at the aim point.
+    const fx = -Math.sin(yaw) * ce,
+      fy = -se,
+      fz = -Math.cos(yaw) * ce;
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
+    const ux = -Math.sin(yaw) * se,
+      uy = ce,
+      uz = -Math.cos(yaw) * se;
+    const ax = Math.sin(dock.heading),
+      az = Math.cos(dock.heading);
+    const fits = (distance: number) => {
+      const ex = dock.x + aimX - fx * distance,
+        ey = dockAimY - fy * distance,
+        ez = dock.z + aimZ - fz * distance;
+      for (const across of [-hw, hw])
+        for (const along of [-hd, hd])
+          for (const y of [0, top]) {
+            const vx = dock.x + across * az + along * ax - ex,
+              vy = y - ey,
+              vz = dock.z - across * ax + along * az - ez;
+            const depth = vx * fx + vy * fy + vz * fz;
+            if (depth <= 0.1) return false;
+            const sx = (vx * rx + vz * rz) / (depth * tx),
+              sy = (vx * ux + vy * uy + vz * uz) / (depth * ty);
+            if (Math.max(Math.abs(sx), Math.abs(sy)) > fit) return false;
+          }
+      return true;
+    };
+    let lo = 3.2,
+      hi = 12;
+    if (fits(lo)) return lo;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  }
+
+  private clearReach(
+    reach: number,
+    height: number,
+    subjectY: number,
+    skip: readonly Box3[] = [],
+  ): number {
     for (const box of this.blockers) {
-      if (box.max.y <= subjectY || !this.boomRay.intersectBox(box, this.hit)) continue;
+      if (box.max.y <= subjectY || skip.includes(box)) continue;
+      if (!this.boomRay.intersectBox(box, this.hit)) continue;
       const entry = box.containsPoint(this.boomRay.origin)
         ? 0
         : this.hit.distanceTo(this.boomRay.origin);
@@ -146,37 +265,50 @@ export class GameCamera {
     return reach;
   }
 
-  follow(x: number, z: number, heading: number, dt: number): void {
+  /**
+   * `atDock`: the robot is parking, charging, celebrating or backing out of a station. Driving
+   * past a station keeps the ordinary chase view.
+   */
+  follow(x: number, z: number, heading: number, dt: number, atDock = false): void {
     if (this.mode === 'third-person') {
+      const scale = Math.max(1, 0.65 / this.camera.aspect);
+      const gate = atDock ? 1 : 0;
+      this.dockGate = this.snap
+        ? gate
+        : this.dockGate + (gate - this.dockGate) * -Math.expm1(-6 * dt);
+      let blend = 0,
+        shot: DockShot | undefined;
+      if (this.dockGate > 1e-3) {
+        for (const [i, dock] of this.docks.entries()) {
+          const distance = Math.hypot(x - dock.x, z - dock.z);
+          if (distance >= TUNING.station.undockDistance) continue;
+          blend = smoothstep(1 - distance / TUNING.station.undockDistance) * this.dockGate;
+          shot = this.shots[i];
+          break;
+        }
+      }
       // The robot faces local +Z; a Three camera looks down local -Z.
       const yaw = heading + Math.PI;
-      this.yaw += angleDiff(this.yaw, yaw) * (this.snap ? 1 : -Math.expm1(-4 * dt));
+      // The station shot hides the chase yaw, so turn it at once instead of sweeping later.
+      const turnRate = this.snap || blend > 0.98 ? 1 : -Math.expm1(-4 * dt);
+      this.yaw += angleDiff(this.yaw, yaw) * turnRate;
+      let boomYaw = this.yaw;
+      if (shot) {
+        let turn = angleDiff(this.yaw, shot.yaw);
+        // Orbit past the roomier side, never through the wall behind the station.
+        if (Math.abs(turn) > Math.PI / 2 && turn * shot.side < 0) turn += shot.side * 2 * Math.PI;
+        boomYaw += turn * blend;
+      }
       const dx = Math.sin(this.yaw),
         dz = Math.cos(this.yaw);
-      const scale = Math.max(1, 0.65 / this.camera.aspect);
-      const targetY = 0.32;
-      let dockBlend = 0,
-        dockTop = 0,
-        boomYaw = this.yaw;
       this.boomRay.origin.set(x, 0, z);
-      for (const dock of this.docks) {
-        const distance = Math.hypot(x - dock.x, z - dock.z);
-        if (distance >= TUNING.station.undockDistance) continue;
-        dockBlend = smoothstep(1 - distance / TUNING.station.undockDistance);
-        dockTop = dock.height + blockerPadding + 0.01;
-        // Peek in from the roomier side rather than looking through the back wall or garage roof.
-        const toCenterX = (this.bounds.x0 + this.bounds.x1) / 2 - dock.x;
-        const toCenterZ = (this.bounds.z0 + this.bounds.z1) / 2 - dock.z;
-        const side = toCenterX * Math.cos(dock.heading) - toCenterZ * Math.sin(dock.heading);
-        boomYaw += (side < 0 ? -1 : 1) * MathUtils.degToRad(105) * dockBlend;
-        break;
-      }
       const boom = this.boomRay.direction.set(Math.sin(boomYaw), 0, Math.cos(boomYaw));
-      const height = lerp(2.45, 4.05, dockBlend) * scale;
-      let reach = this.clearReach(3.35 * scale, height, targetY);
-      if (dockBlend) {
-        // Frame the dock and robot as one subject while still respecting taller scenery.
-        reach = lerp(reach, this.clearReach(2.2 * scale, height, dockTop), dockBlend);
+      const height = lerp(2.45 * scale, shot?.height ?? 0, blend);
+      let reach = this.clearReach(3.35 * scale, height, chaseTargetY);
+      if (shot) {
+        // The station's padded bounds enclose its robot; look past them while backing out.
+        const around = this.clearReach(3.35 * scale, height, chaseTargetY, shot.skip);
+        reach = lerp(lerp(reach, around, Math.min(1, 3 * blend)), shot.reach, blend);
       }
       this.reach =
         this.snap || reach < this.reach
@@ -184,10 +316,21 @@ export class GameCamera {
           : this.reach + (reach - this.reach) * -Math.expm1(-4 * dt);
       this.snap = false;
       this.camera.position.set(x + boom.x * this.reach, height, z + boom.z * this.reach);
-      const ahead = lerp(0.32 + (0.63 * this.reach) / (3.35 * scale), 0.22, dockBlend);
-      // Keep screen-up pointing along the driving axis even when the eye is off to one side.
-      this.camera.up.set(-dx, 0, -dz);
-      this.camera.lookAt(x - ahead * dx, targetY, z - ahead * dz);
+      const ahead = 0.32 + (0.63 * this.reach) / (3.35 * scale);
+      let lookX = x - ahead * dx,
+        lookY = chaseTargetY,
+        lookZ = z - ahead * dz;
+      if (shot) {
+        lookX = lerp(lookX, x + shot.aimX, blend);
+        lookY = lerp(lookY, 0.38, blend);
+        lookZ = lerp(lookZ, z + shot.aimZ, blend);
+      }
+      // Level with the floor even while the eye orbits off to one side of the driving axis.
+      const upX = lookX - this.camera.position.x,
+        upZ = lookZ - this.camera.position.z;
+      if (Math.hypot(upX, upZ) > 1e-4) this.camera.up.set(upX, 0, upZ);
+      else this.camera.up.set(-boom.x, 0, -boom.z);
+      this.camera.lookAt(lookX, lookY, lookZ);
       this.camera.updateMatrixWorld();
       return;
     }

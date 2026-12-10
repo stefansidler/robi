@@ -56,9 +56,9 @@ it.each([
   [390, 844, 0],
   [900, 600, Math.PI / 2],
 ])(
-  'fits the whole dock from an angle at %i x %i and restores the driving view',
+  'shows a docked robot upright from the open side at %i x %i, then orbits back behind it',
   (width, height, heading) => {
-    const dock = { x: -3, z: -3, height: 1.02, heading };
+    const dock = { x: -3, z: -3, heading };
     // The merged garage mesh's padded bounds include the robot, even though its bay is open.
     const garage = new Box3(new Vector3(-4.1, 0, -4.1), new Vector3(-1.9, 1.12, -1.9));
     const rig = new GameCamera(bounds, { mode: 'follow' }, 3, [garage], [dock]);
@@ -66,20 +66,38 @@ it.each([
     for (const camera of [rig, driving]) {
       camera.resize(width, height);
       camera.setMode('third-person');
-      camera.follow(dock.x, dock.z, heading + Math.PI, 0);
+      camera.follow(dock.x, dock.z, heading + Math.PI, 0, camera === rig);
     }
     const eye = rig.camera.position;
-    expect(Math.hypot(eye.x - dock.x, eye.z - dock.z) / eye.y).toBeGreaterThan(0.3);
+    const into = new Vector3(Math.sin(heading), 0, Math.cos(heading));
+    expect(new Vector3(eye.x - dock.x, 0, eye.z - dock.z).dot(into)).toBeLessThan(-1);
+    expect(Math.hypot(eye.x - dock.x, eye.z - dock.z) / eye.y).toBeGreaterThan(1);
+    const right = new Vector3().setFromMatrixColumn(rig.camera.matrixWorld, 0);
+    expect(Math.abs(right.y)).toBeLessThan(1e-6);
     const subject = new Vector3(dock.x, 0.3, dock.z);
     expect(eye.distanceTo(subject)).toBeGreaterThan(
-      1.5 * driving.camera.position.distanceTo(subject),
+      1.3 * driving.camera.position.distanceTo(subject),
     );
-    for (const x of [-1, 1])
-      for (const y of [0, dock.height])
-        for (const z of [-1, 1]) {
+    for (const x of [-0.96, 0.96])
+      for (const y of [0, 1.02])
+        for (const z of [-0.98, 0.98]) {
           const corner = new Vector3(dock.x + x, y, dock.z + z).project(rig.camera);
           expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThan(0.95);
         }
+
+    // Back straight out: the eye glides around the roomier side without jumping or rolling.
+    let previous = eye.clone(),
+      step = 0;
+    for (let i = 1; i <= 60; i++) {
+      const t = (i / 60) * 1.5;
+      for (const camera of [rig, driving])
+        camera.follow(dock.x - into.x * t, dock.z - into.z * t, heading + Math.PI, 1 / 60, true);
+      const next = eye.distanceTo(previous);
+      expect(Math.abs(next - step)).toBeLessThan(0.1);
+      step = next;
+      expect(new Vector3().setFromMatrixColumn(rig.camera.matrixWorld, 0).y).toBeCloseTo(0, 6);
+      previous = eye.clone();
+    }
     for (let i = 0; i < 180; i++) {
       for (const camera of [rig, driving]) camera.follow(0, 1, heading, 1 / 60);
     }
@@ -87,3 +105,17 @@ it.each([
     expect(rig.camera.quaternion.angleTo(driving.camera.quaternion)).toBeLessThan(0.001);
   },
 );
+
+it('keeps the ordinary chase view when only driving past a station', () => {
+  const dock = { x: -3, z: -3, heading: 0 };
+  const rig = new GameCamera(bounds, { mode: 'follow' }, 3, [], [dock]);
+  const plain = new GameCamera(bounds, { mode: 'follow' }, 3, []);
+  for (const camera of [rig, plain]) {
+    camera.resize(900, 600);
+    camera.setMode('third-person');
+    camera.follow(-2.6, -3.4, Math.PI / 2, 0);
+    for (let i = 0; i < 30; i++) camera.follow(-2.6 + i * 0.02, -3.4, Math.PI / 2, 1 / 60);
+  }
+  expect(rig.camera.position.distanceTo(plain.camera.position)).toBeLessThan(1e-9);
+  expect(rig.steeringYaw).toBeCloseTo(plain.steeringYaw!);
+});

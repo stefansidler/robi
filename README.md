@@ -17,7 +17,7 @@ Open the address Vite prints. For a tablet on the same trusted Wi-Fi network, ru
 
 Tap Play, choose a robot and color, then tap a level picture. **Hold a finger or mouse button on the floor** to steer toward that spot; lift to stop. Arrow keys or WASD also steer. Tap the horn, tap the robot, or press Space/Enter to beep. A connected gamepad's left stick and A button also work.
 
-Tap the **camera button next to the horn** to see the room or garden from just behind the robot. At a charging station, the camera pulls back to show the dock from the side, then eases behind the robot as it drives out. Tap the button again for the overhead view. Switching keeps your progress, and the game remembers your choice on this device.
+Tap the **camera button next to the horn** to see the room or garden from just behind the robot. At a charging station, the camera pulls back to show the robot in its dock from the front, then eases behind the robot as it drives out. Tap the button again for the overhead view. Switching keeps your progress, and the game remembers your choice on this device.
 
 | Vacuum      | Mower           |
 | ----------- | --------------- |

@@ -89,8 +89,15 @@ test('switches behind a moving robot without restarting and remembers the view f
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const dock = await page.evaluate(() => window.__robi!.level.stations[0].park);
   const touch = await page.context().newCDPSession(page);
+  // The station shot faces the open bay: the lawn in front of it fills the lower screen.
   await touch.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
+    touchPoints: [{ x: 195, y: 700 }],
+  });
+  await page.waitForFunction((z) => window.__robi!.snapshot.robot.z > z + 1.2, dock.z);
+  // Once out, the chase view puts the lawn ahead of the robot in the upper screen.
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
     touchPoints: [{ x: 195, y: 295 }],
   });
   await page.waitForFunction((z) => window.__robi!.snapshot.robot.z > z + 2.2, dock.z);

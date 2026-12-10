@@ -114,10 +114,15 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
     const items = new Items(scene, level, models, blob);
     const guide = new Guidance(scene, level, models),
       particles = new Particles(scene);
-    const docks = level.sim.stations.map((s) => ({
-      ...s.park,
-      height: getAsset(s.model).bbox.max[1],
-    }));
+    const docks = level.sim.stations.map((s) => {
+      const { min, max } = getAsset(s.model).bbox;
+      return {
+        ...s.park,
+        halfWidth: Math.max(-min[0], max[0]),
+        halfDepth: Math.max(-min[2], max[2]),
+        height: max[1],
+      };
+    });
     const tallest = Math.max(
       1.3,
       ...level.scene.props.map((p) => getAsset(p.asset).bbox.max[1] * (p.scale ?? 1)),
@@ -143,6 +148,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
       rz = first.z,
       chaseHeading = first.heading + Math.PI,
       leavingDock = true,
+      atDock = true,
       prevT: number | null = null;
     let last: WorldSnapshot | null = null,
       lastAlpha = 1;
@@ -167,7 +173,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
       if (w <= 0 || h <= 0) return;
       renderer.setDrawingBufferSize(w, h, d);
       rig.resize(w, h);
-      rig.follow(rx, rz, chaseHeading, 0);
+      rig.follow(rx, rz, chaseHeading, 0, atDock);
     };
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(markDirty);
@@ -188,8 +194,14 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
       rx = robot.root.position.x;
       rz = robot.root.position.z;
       // Parked nose-first, the robot backs out: show the room instead of the dock's back wall.
-      const backingOut = s.phase === 'undocking' || (s.station && s.station.distance < 0.12);
-      if (backingOut) {
+      // Flip the chase view only once parked, while the station shot fully hides the turn.
+      const parked =
+        s.phase === 'charging' ||
+        s.phase === 'celebrate' ||
+        s.phase === 'undocking' ||
+        (s.phase !== 'parking' && !!s.station && s.station.distance < 0.12);
+      atDock = parked || s.phase === 'parking';
+      if (parked) {
         leavingDock = true;
         chaseHeading = robot.root.rotation.y + Math.PI;
       } else {
@@ -197,7 +209,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
         if (s.robot.speed > 0.05 && Math.abs(s.robot.turnRate) < 1.5) leavingDock = false;
         if (!leavingDock) chaseHeading = robot.root.rotation.y;
       }
-      rig.follow(rx, rz, chaseHeading, dt);
+      rig.follow(rx, rz, chaseHeading, dt, atDock);
       if (s.mow) lawn?.update(s.mow);
       ambient(t);
       items.update(s, t, events, rx, rz);

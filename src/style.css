@@ -812,9 +812,17 @@ canvas {
   width: 44px;
   height: 44px;
 }
-.r-ui .r-hud .r-camera[aria-pressed='true'] {
-  color: #fff9eb;
-  background: #456b55;
+.r-hud-nav .r-exit > .r-ico {
+  width: 19px;
+  height: 19px;
+}
+.r-ui .r-hud .r-camera {
+  width: clamp(56px, 6.6vw, 68px);
+  height: clamp(56px, 6.6vw, 68px);
+}
+.r-ui .r-hud .r-camera > .r-ico {
+  width: 58%;
+  height: 58%;
 }
 .r-ui .r-beep {
   display: grid;

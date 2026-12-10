@@ -35,17 +35,22 @@ const holdRing =
 const action = (act: string, label: string, html: string, cls: string, test = act) =>
   `<button type="button" class="${cls}" data-action="${esc(act)}" data-testid="${esc(test)}" aria-label="${esc(label)}">${html}</button>`;
 
-function holdButton(kind: 'parent' | 'exit', compact = false) {
-  const parent = kind === 'parent';
-  return `<button type="button" data-hold="${kind}" data-testid="${kind}" class="r-hold ${compact ? 'r-round' : 'r-parent-link'}"
-    data-hint="${parent ? 'Hold to open' : 'Hold to leave'}" aria-description="Hold for about one second. On a keyboard, hold Space or Enter."
-    aria-label="${parent ? 'Hold to open parent corner' : 'Hold to exit to levels'}" title="${parent ? 'Hold to open parent corner' : 'Hold to exit to levels'}">
-    <span class="r-hold-symbol">${holdRing}${icon(parent ? 'lock' : 'back')}</span>${compact ? '' : '<span>Grown-ups</span><small>Hold</small>'}</button>`;
+function holdButton(compact = false) {
+  return `<button type="button" data-hold="parent" data-testid="parent" class="r-hold ${compact ? 'r-round' : 'r-parent-link'}"
+    data-hint="Hold to open" aria-description="Hold for about one second. On a keyboard, hold Space or Enter."
+    aria-label="Hold to open parent corner" title="Hold to open parent corner">
+    <span class="r-hold-symbol">${holdRing}${icon('lock')}</span>${compact ? '' : '<span>Grown-ups</span><small>Hold</small>'}</button>`;
 }
+/** The view button pictures the view it switches to. */
+const viewButton = (thirdPerson: boolean) =>
+  [
+    icon(thirdPerson ? 'view-above' : 'view-behind'),
+    thirdPerson ? 'Switch to the view from above' : 'Switch to the view from behind the robot',
+  ] as const;
 function masthead(back?: string, label = 'Back') {
   return `<header class="r-mast">${back ? action(back, label, icon('back'), 'r-round r-back') : ''}
     <div class="r-brand" aria-label="Robi Play Club"><span class="r-brand-stamp">${icon('badge')}</span><span>Robi <b>Play Club</b></span></div>
-    ${holdButton('parent')}</header>`;
+    ${holdButton()}</header>`;
 }
 const hills = `<div class="r-scenic-edge" aria-hidden="true"><svg viewBox="0 0 1440 150" preserveAspectRatio="none" focusable="false">
   <path d="M0 64C195 24 318 91 480 83 713 71 824 28 1016 49c156 18 305 31 424-6v107H0Z" fill="#e1ead5"/>
@@ -91,13 +96,8 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
     { capture: true },
   );
   root.addEventListener('contextmenu', (e) => e.preventDefault());
-  const cancelHold = installHolds(root, (button) => {
-    if (closeModal) return;
-    if (button.dataset.hold === 'parent') openParent();
-    else if (screen === 'playing') {
-      leave();
-      levelPicker();
-    }
+  const cancelHold = installHolds(root, () => {
+    if (!closeModal) openParent();
   });
   root.classList.add('r-ui');
 
@@ -211,6 +211,8 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
     kind = level.robot;
     const mowing = kind === 'mower';
     const goal = mowing ? 'Grass mown' : 'Items collected';
+    const thirdPerson = book.settings.cameraView === 'third-person';
+    const view = viewButton(thirdPerson);
     paintScreen(
       'playing',
       `<section class="r-hud" aria-label="Game controls">
@@ -219,9 +221,9 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
       <div class="r-chip r-progress" role="progressbar" aria-label="${goal}" aria-valuemin="0" aria-valuemax="100">
         ${icon(mowing ? 'grass' : 'cookie')}<span class="r-track"><i></i></span></div>
       <div class="r-chip r-star-chip" role="img"></div></div>
-      <div class="r-hud-nav">${holdButton('parent', true)}${holdButton('exit', true)}</div>
+      <div class="r-hud-nav">${holdButton(true)}${action('levels', 'Back to levels', icon('back'), 'r-round r-exit', 'exit')}</div>
       <div class="r-hud-bottom"><button type="button" class="r-round r-camera" data-action="camera" data-testid="camera"
-        aria-label="Third-person view" aria-pressed="${book.settings.cameraView === 'third-person'}" title="Toggle third-person view">${icon('camera')}</button>
+        aria-label="Third-person view" aria-pressed="${thirdPerson}" title="${view[1]}">${view[0]}</button>
         ${action('beep', 'Beep', icon('beep'), 'r-beep')}</div>
       <div class="r-tip" data-testid="battery-tutorial" hidden role="status" aria-label="Low battery. Drive to the plug to recharge.">${icon('battery')}${icon('arrow')}${icon('plug')}</div>
       <div class="r-phase" hidden role="status"></div>
@@ -417,7 +419,10 @@ export function createUI(root: HTMLElement, levels: readonly LevelDef[], callbac
           cameraView: thirdPerson ? 'third-person' : 'overhead',
         });
         callbacks.settings(book.settings);
+        const [picture, hint] = viewButton(thirdPerson);
         el.setAttribute('aria-pressed', String(thirdPerson));
+        el.title = hint;
+        el.innerHTML = picture;
         break;
       }
       case 'beep':

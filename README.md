@@ -17,7 +17,7 @@ Open the address Vite prints. For a tablet on the same trusted Wi-Fi network, ru
 
 Tap Play, choose a robot and color, then tap a level picture. **Hold a finger or mouse button on the floor** to steer toward that spot; lift to stop. Arrow keys or WASD also steer. Tap the horn, tap the robot, or press Space/Enter to beep. A connected gamepad's left stick and A button also work.
 
-Tap the **camera button next to the horn** to see the room or garden from just behind the robot. At a charging station, the camera pulls back to show the robot in its dock from the front, then eases behind the robot as it drives out. Tap the button again for the overhead view. Switching keeps your progress, and the game remembers your choice on this device.
+Tap the **view button next to the horn** to see the room or garden from just behind the robot; its picture always shows the view you will switch to. The camera keeps the same distance everywhere: walls, doorframes and trees between it and the robot turn see-through instead of pushing the camera up. At a charging station, the camera pulls back to show the robot in its dock from the front, then eases behind the robot as it drives out. Tap the button again for the overhead view. Switching keeps your progress, and the game remembers your choice on this device.
 
 | Vacuum      | Mower           |
 | ----------- | --------------- |
@@ -36,7 +36,7 @@ Pick up crumbs or mow the lawn, then follow the home arrow into a charging stati
 
 The five bars show the battery charge. Driving uses energy; sitting still does not. At 30% the robot gives a gentle warning and points the way to a station. Below 12% it slows down. Approach the station from the **open side** and it parks, charges, and backs out on its own. If the battery empties first, the robot naps and drives itself home. It keeps everything it has collected or mown.
 
-Hold the grown-up control to change volume, music, steering style or battery mode. A full charge lasts about **90 seconds** of full-speed driving in Normal, **150** in Relaxed or **45** in Frequent. Off removes the battery mechanic. The first room and first lawn start partially charged to introduce the station. Settings, paint and stars stay in this browser; no account, analytics, external fonts or network services are used.
+The back arrow in the top corner returns to the level pictures with a single tap. Hold the grown-up lock to change volume, music, steering style or battery mode. A full charge lasts about **90 seconds** of full-speed driving in Normal, **150** in Relaxed or **45** in Frequent. Off removes the battery mechanic. The first room and first lawn start partially charged to introduce the station. Settings, paint and stars stay in this browser; no account, analytics, external fonts or network services are used.
 
 For a first playtest, try steering away from the dock with one finger, turning around a piece of furniture, following a low-battery arrow and letting go while the robot charges. Try landscape and portrait. If docking interrupts the fun, switch to Relaxed or Off.
 

@@ -12,7 +12,10 @@ const paths = {
   cookie:
     '<path d="M20.7 13.2A9.1 9.1 0 1 1 10.4 3q.7 4 4.8 3.9-.3 4.8 5.5 6.3Z" fill="#ecbb79" stroke="#916947" stroke-width="1.8"/><path d="m6.8 12.4.9-.4m2.8 5.1 1.1-.4m1-5.8.8.2" stroke="#976c4a" stroke-width="2.8"/>',
   beep: '<path d="M3 9h4l7-5v16l-7-5H3Zm14.5-.5q3 3.5 0 7m2-10.5q6 6.5 0 13"/>',
-  camera: '<path d="M3 7h3l2-3h8l2 3h3v13H3Z"/><circle cx="12" cy="13" r="3.5"/>',
+  'view-behind':
+    '<path d="M7.6 3.5h8.8L22 20.5H2Z" fill="currentColor" fill-opacity=".16"/><path d="M12 5.2v1.5m0 2.5v1.5" stroke-width="1.6"/><path d="M6.3 20.5v-2a5.7 5.7 0 0 1 11.4 0v2Z" fill="currentColor"/><circle cx="10.1" cy="17.4" r="1.15" fill="#fff9eb" stroke="none"/><circle cx="13.9" cy="17.4" r="1.15" fill="#fff9eb" stroke="none"/>',
+  'view-above':
+    '<rect x="2.5" y="2.5" width="19" height="19" rx="3.5" fill="currentColor" fill-opacity=".16"/><path d="m5.6 18.4 3.8-3.8" stroke-width="2" stroke-dasharray="0 2.7"/><circle cx="14.3" cy="9.7" r="4.7" fill="currentColor"/><circle cx="12.7" cy="8.7" r="1.25" fill="#fff9eb" stroke="none"/><circle cx="15.9" cy="8.7" r="1.25" fill="#fff9eb" stroke="none"/><path d="M12.9 9h0m3.2 0h0" stroke-width="1"/>',
   music:
     '<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3.3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="15" rx="3.3" ry="2.5" fill="currentColor"/>',
   full: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',

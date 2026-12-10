@@ -39,14 +39,13 @@ interface DockShot {
   height: number;
   /** +1/-1: the roomier side of the station, which the camera orbits past. */
   side: number;
-  /** The station's own padded bounds, which enclose its parked robot. */
-  skip: readonly Box3[];
   /** Aim slightly into the bay so the robot and the station's back both sit mid-frame. */
   aimX: number;
   aimZ: number;
 }
 
-/** Only stationary scenery casts shadows. Keep one obstacle per placed mesh, not per instance batch. */
+/** Only stationary scenery casts shadows. Keep one obstacle per placed mesh, not per instance batch.
+ * The station shots look past these; the chase view keeps its distance and fades them instead. */
 export function cameraBlockers(scene: Scene): Box3[] {
   const boxes: Box3[] = [];
   const matrix = new Matrix4();
@@ -82,7 +81,6 @@ export class GameCamera {
   private readonly tableFov: number;
   private mode: CameraView = 'overhead';
   private yaw = 0;
-  private reach = 0;
   private distance = 1;
   private halfX = 0;
   private nearZ = 0;
@@ -169,6 +167,7 @@ export class GameCamera {
     const park = new Vector3();
     this.shots = this.docks.map((dock) => {
       park.set(dock.x, 0.1, dock.z);
+      // The station's own padded bounds enclose its parked robot.
       const skip = this.blockers.filter((box) => box.containsPoint(park));
       const toCenterX = (b.x0 + b.x1) / 2 - dock.x;
       const toCenterZ = (b.z0 + b.z1) / 2 - dock.z;
@@ -176,7 +175,7 @@ export class GameCamera {
         toCenterX * Math.cos(dock.heading) - toCenterZ * Math.sin(dock.heading) < 0 ? -1 : 1;
       const aimX = 0.2 * Math.sin(dock.heading),
         aimZ = 0.2 * Math.cos(dock.heading);
-      const shot = { yaw: 0, reach: 0, height: 0, side, skip, aimX, aimZ };
+      const shot: DockShot = { yaw: 0, reach: 0, height: 0, side, aimX, aimZ };
       let best = -1;
       this.boomRay.origin.set(dock.x, 0, dock.z);
       for (const degrees of [30, 18, 42, 6, -12, -24]) {
@@ -301,22 +300,15 @@ export class GameCamera {
       }
       const dx = Math.sin(this.yaw),
         dz = Math.cos(this.yaw);
-      this.boomRay.origin.set(x, 0, z);
-      const boom = this.boomRay.direction.set(Math.sin(boomYaw), 0, Math.cos(boomYaw));
+      const boomX = Math.sin(boomYaw),
+        boomZ = Math.cos(boomYaw);
+      // A steady boom: scenery between the eye and the robot fades out instead of the eye moving.
+      const chaseReach = 3.35 * scale;
       const height = lerp(2.45 * scale, shot?.height ?? 0, blend);
-      let reach = this.clearReach(3.35 * scale, height, chaseTargetY);
-      if (shot) {
-        // The station's padded bounds enclose its robot; look past them while backing out.
-        const around = this.clearReach(3.35 * scale, height, chaseTargetY, shot.skip);
-        reach = lerp(lerp(reach, around, Math.min(1, 3 * blend)), shot.reach, blend);
-      }
-      this.reach =
-        this.snap || reach < this.reach
-          ? reach
-          : this.reach + (reach - this.reach) * -Math.expm1(-4 * dt);
+      const reach = lerp(chaseReach, shot?.reach ?? chaseReach, blend);
       this.snap = false;
-      this.camera.position.set(x + boom.x * this.reach, height, z + boom.z * this.reach);
-      const ahead = 0.32 + (0.63 * this.reach) / (3.35 * scale);
+      this.camera.position.set(x + boomX * reach, height, z + boomZ * reach);
+      const ahead = 0.32 + (0.63 * reach) / chaseReach;
       let lookX = x - ahead * dx,
         lookY = chaseTargetY,
         lookZ = z - ahead * dz;
@@ -329,7 +321,7 @@ export class GameCamera {
       const upX = lookX - this.camera.position.x,
         upZ = lookZ - this.camera.position.z;
       if (Math.hypot(upX, upZ) > 1e-4) this.camera.up.set(upX, 0, upZ);
-      else this.camera.up.set(-boom.x, 0, -boom.z);
+      else this.camera.up.set(-boomX, 0, -boomZ);
       this.camera.lookAt(lookX, lookY, lookZ);
       this.camera.updateMatrixWorld();
       return;

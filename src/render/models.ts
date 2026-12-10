@@ -71,6 +71,8 @@ export class ModelBatch {
       if (!(part instanceof Mesh)) return;
       const mesh = new InstancedMesh(part.geometry, part.material, capacity);
       mesh.name = template.name + ':' + part.name;
+      // Every part of one placed model fades together.
+      mesh.userData.fadeGroup = template.uuid;
       mesh.count = 0;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = true;

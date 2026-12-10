@@ -37,19 +37,22 @@ it.each([
   expect(rig.steeringYaw).toBeNull();
 });
 
-it('keeps the robot visible beside a tall wall, and eases back out once clear', () => {
+it('keeps a steady chase distance and height past tall walls and trees', () => {
   const wall = new Box3(new Vector3(-2, 0, -1.1), new Vector3(2, 2.8, -0.9));
-  const rig = new GameCamera(bounds, { mode: 'follow' }, 3, [wall]);
-  rig.resize(800, 600);
-  rig.setMode('third-person');
-  rig.follow(0, 0, 0, 0);
-  expect(rig.camera.position.z).toBeGreaterThanOrEqual(-0.9);
-  expect(rig.camera.position.y).toBeGreaterThan(2);
-  rig.follow(4, 0, 0, 1 / 60);
-  expect(rig.camera.position.z).toBeLessThan(-0.9);
-  expect(rig.camera.position.z).toBeGreaterThan(-2);
-  for (let i = 0; i < 120; i++) rig.follow(4, 0, 0, 1 / 60);
+  const tree = new Box3(new Vector3(1, 0, -0.8), new Vector3(3, 3, 0.8));
+  const rig = new GameCamera(bounds, { mode: 'follow' }, 3, [wall, tree]);
+  const open = new GameCamera(bounds, { mode: 'follow' }, 3, []);
+  for (const camera of [rig, open]) {
+    camera.resize(800, 600);
+    camera.setMode('third-person');
+    camera.follow(0, 0, 0, 0);
+  }
+  for (let i = 0; i <= 120; i++) {
+    for (const camera of [rig, open]) camera.follow(i * 0.04, 0, 0, 1 / 60);
+    expect(rig.camera.position.distanceTo(open.camera.position)).toBeLessThan(1e-9);
+  }
   expect(rig.camera.position.z).toBeLessThan(-3);
+  expect(rig.camera.position.y).toBeGreaterThan(2);
 });
 
 it.each([
@@ -75,9 +78,7 @@ it.each([
     const right = new Vector3().setFromMatrixColumn(rig.camera.matrixWorld, 0);
     expect(Math.abs(right.y)).toBeLessThan(1e-6);
     const subject = new Vector3(dock.x, 0.3, dock.z);
-    expect(eye.distanceTo(subject)).toBeGreaterThan(
-      1.3 * driving.camera.position.distanceTo(subject),
-    );
+    expect(eye.distanceTo(subject)).toBeGreaterThan(3.2);
     for (const x of [-0.96, 0.96])
       for (const y of [0, 1.02])
         for (const z of [-0.98, 0.98]) {

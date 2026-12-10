@@ -20,10 +20,17 @@ import { floorPattern, paintedTexture, patternSize } from './patterns';
 class Woodwork {
   private readonly batches = new Map<
     string,
-    { geometry: RoundedBoxGeometry; material: MeshStandardMaterial; poses: Matrix4[] }
+    {
+      geometry: RoundedBoxGeometry;
+      material: MeshStandardMaterial;
+      poses: Matrix4[];
+      groups: (string | undefined)[];
+    }
   >();
   private readonly paints = new Map<string, MeshStandardMaterial>();
   private readonly pose = new Object3D();
+  /** Pieces of one wall or hedge fade out together when they hide the robot. */
+  group: string | undefined;
   constructor(private readonly scene: Scene) {}
 
   piece(
@@ -53,19 +60,21 @@ class Woodwork {
         for (let i = 0; i < pos.count; i++)
           uv.setXY(i, (width >= depth ? pos.getX(i) : pos.getZ(i)) / 0.95, pos.getY(i) / 0.95);
       }
-      batch = { geometry: g, material: m, poses: [] };
+      batch = { geometry: g, material: m, poses: [], groups: [] };
       this.batches.set(key, batch);
     }
     this.pose.position.set(x, y, z);
     this.pose.rotation.y = yaw;
     this.pose.updateMatrix();
     batch.poses.push(this.pose.matrix.clone());
+    batch.groups.push(this.group);
   }
 
   finish(): void {
-    for (const { geometry, material, poses } of this.batches.values()) {
+    for (const { geometry, material, poses, groups } of this.batches.values()) {
       const mesh = new InstancedMesh(geometry, material, poses.length);
       poses.forEach((p, i) => mesh.setMatrixAt(i, p));
+      mesh.userData.fadeGroups = groups;
       mesh.castShadow = mesh.receiveShadow = true;
       this.scene.add(mesh);
     }
@@ -255,7 +264,10 @@ export function placeScenery(
     });
     paper.wrapS = paper.wrapT = RepeatWrapping;
   }
-  for (const wall of level.scene.walls) wallPieces(wall, level, kit, paper);
+  level.scene.walls.forEach((wall, i) => {
+    kit.group = `wall#${i}`;
+    wallPieces(wall, level, kit, paper);
+  });
   kit.finish();
 }
 

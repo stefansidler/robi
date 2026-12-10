@@ -9,6 +9,7 @@ import { Guidance } from './guidance';
 import { Items } from './items';
 import { Lawn } from './lawn';
 import { loadModels, placeProps, type Models } from './models';
+import { Occluders } from './occluders';
 import { Particles } from './particles';
 import { blobTexture } from './patterns';
 import { disposeTrees, makeRenderer, releaseRenderer } from './resources';
@@ -83,7 +84,8 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
     throw e;
   }
   let lawn: Lawn | null = null,
-    sun: DirectionalLight | undefined;
+    sun: DirectionalLight | undefined,
+    occluders: Occluders | undefined;
   let observer: ResizeObserver | undefined;
   const listeners = new AbortController();
   const flags = new URLSearchParams(location.search);
@@ -97,6 +99,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
     }
     lawn?.dispose();
     sun?.dispose();
+    occluders?.dispose();
     disposeTrees([scene, ...models.values()]);
     releaseRenderer(renderer, canvas);
   };
@@ -137,6 +140,7 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
       cameraBlockers(scene),
       docks,
     );
+    occluders = new Occluders(scene);
     let dirty = true,
       lost = false,
       width = 0,
@@ -210,6 +214,9 @@ async function mount(canvas: HTMLCanvasElement, level: LevelDef, tint: string): 
         if (!leavingDock) chaseHeading = robot.root.rotation.y;
       }
       rig.follow(rx, rz, chaseHeading, dt, atDock);
+      // The station shots are already framed clear of the scenery; keep the station itself solid.
+      const chasing = rig.steeringYaw !== null && !atDock;
+      occluders!.update(chasing ? rig.camera.position : null, rx, rz, dt);
       if (s.mow) lawn?.update(s.mow);
       ambient(t);
       items.update(s, t, events, rx, rz);
